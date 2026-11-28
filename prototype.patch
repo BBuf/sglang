@@ -1,0 +1,109 @@
+diff --git a/python/sglang/multimodal_gen/runtime/layers/quantization/fp8.py b/python/sglang/multimodal_gen/runtime/layers/quantization/fp8.py
+index a12880f..88454ea 100644
+--- a/python/sglang/multimodal_gen/runtime/layers/quantization/fp8.py
++++ b/python/sglang/multimodal_gen/runtime/layers/quantization/fp8.py
+@@ -670,11 +670,7 @@ class BlockActivationFp8LinearMethod(Fp8LinearMethod):
+         if not torch.isfinite(scales).all() or not (scales > 0).all():
+             raise ValueError("FP8 scales must be finite and positive")
+ 
+-    def apply(self, layer, x, bias=None):
+-        from sglang.kernels import KernelBackend, get_kernel
+-
+-        if layer.training or torch.is_grad_enabled():
+-            raise RuntimeError("Block FP8 requires eval and no_grad inference")
++    def _validated_input(self, layer, x):
+         if x.shape[-1] != layer.input_size_per_partition:
+             raise ValueError("Block FP8 input dimension does not match the weight")
+         validate_fp8_block_device(x.device)
+@@ -687,13 +683,34 @@ class BlockActivationFp8LinearMethod(Fp8LinearMethod):
+                     f"Block FP8 requires {layer.orig_dtype} input or matching CUDA autocast"
+                 )
+             x = x.to(layer.orig_dtype)
+-        if x.numel() == 0:
+-            return x.new_empty((*x.shape[:-1], layer.output_size_per_partition))
+-        quantized, scales = _quantize_block_fp8_activation(
++        return x
++
++    def _prepare(self, layer, x):
++        return _quantize_block_fp8_activation(
+             x.reshape(-1, layer.input_size_per_partition),
+             self.activation_block_size,
+             self.quant_config.activation_scale_min,
+         )
++
++    def apply_pair(self, first, second, x):
++        x = self._validated_input(first, x)
++        prepared = self._prepare(first, x)
++        return (
++            self._apply_prepared(first, x, *prepared),
++            self._apply_prepared(second, x, *prepared),
++        )
++
++    def apply(self, layer, x, bias=None):
++        if layer.training or torch.is_grad_enabled():
++            raise RuntimeError("Block FP8 requires eval and no_grad inference")
++        x = self._validated_input(layer, x)
++        if x.numel() == 0:
++            return x.new_empty((*x.shape[:-1], layer.output_size_per_partition))
++        return self._apply_prepared(layer, x, *self._prepare(layer, x), bias=bias)
++
++    def _apply_prepared(self, layer, x, quantized, scales, bias=None):
++        from sglang.kernels import KernelBackend, get_kernel
++
+         output = get_kernel("gemm.w8a8_block_fp8_matmul_triton", KernelBackend.TRITON)(
+             quantized,
+             layer.weight,
+diff --git a/python/sglang/multimodal_gen/runtime/loader/nomas_weights.py b/python/sglang/multimodal_gen/runtime/loader/nomas_weights.py
+index fbb8ecf..3e50116 100644
+--- a/python/sglang/multimodal_gen/runtime/loader/nomas_weights.py
++++ b/python/sglang/multimodal_gen/runtime/loader/nomas_weights.py
+@@ -91,6 +91,32 @@ class Fp8Linear(ReplicatedLinear):
+     def forward(self, x):
+         return super().forward(x)[0]
+ 
++    def project_pair(self, x, other):
++        from torch.nn.modules import module
++
++        # Preserve normal module boundaries when hooks can transform an input.
++        if (
++            not isinstance(other, Fp8Linear)
++            or self.quant_method.quant_config is not other.quant_method.quant_config
++            or self.input_size_per_partition != other.input_size_per_partition
++            or self.orig_dtype != other.orig_dtype
++            or self.bias is not None
++            or other.bias is not None
++            or not x.is_cuda
++            or self.training
++            or other.training
++            or torch.is_grad_enabled()
++            or x.numel() == 0
++            or self._forward_pre_hooks
++            or self._forward_hooks
++            or other._forward_pre_hooks
++            or other._forward_hooks
++            or module._global_forward_pre_hooks
++            or module._global_forward_hooks
++        ):
++            return self(x), other(x)
++        return self.quant_method.apply_pair(self, other, x)
++
+ 
+ def inspect_nomas_fp8_checkpoint(weight_files):
+     """Admit the complete official single-file format before allocating weights."""
+diff --git a/python/sglang/multimodal_gen/runtime/models/vaes/nomas.py b/python/sglang/multimodal_gen/runtime/models/vaes/nomas.py
+index 2165816..7a94d78 100644
+--- a/python/sglang/multimodal_gen/runtime/models/vaes/nomas.py
++++ b/python/sglang/multimodal_gen/runtime/models/vaes/nomas.py
+@@ -401,7 +401,11 @@ class GenMLP(nn.Module):
+         self.down_proj = nn.Linear(arch.intermediate_size, arch.hidden_size, bias=False)
+ 
+     def forward(self, x: torch.Tensor) -> torch.Tensor:
+-        gate, up = self.gate_proj(x), self.up_proj(x)
++        project_pair = getattr(self.gate_proj, "project_pair", None)
++        if project_pair is None:
++            gate, up = self.gate_proj(x), self.up_proj(x)
++        else:
++            gate, up = project_pair(x, self.up_proj)
+         fused = _compiled_silu_mul() if _fused_ok(x) else _silu_mul
+         return self.down_proj(fused(gate, up))
+ 
