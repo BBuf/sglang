@@ -1,0 +1,212 @@
+diff --git a/docs/cookbook/diffusion/HY-Nomas/HY-Nomas.mdx b/docs/cookbook/diffusion/HY-Nomas/HY-Nomas.mdx
+index 67ba5bb..1e443b3 100644
+--- a/docs/cookbook/diffusion/HY-Nomas/HY-Nomas.mdx
++++ b/docs/cookbook/diffusion/HY-Nomas/HY-Nomas.mdx
+@@ -67,7 +67,7 @@ sglang serve --model-path tencent/Hy-Nomas --num-gpus 1 \
+   --warmup-steps 8 --warmup-sampling-params '{"segments":[{"frames":61,"caption":"A fox in a forest."}],"prompt_format":"plain","guidance_scale":1.0}'
+ ```
+ 
+-Use the same event geometry in the request. The graph reuses the padded text shape and reads the current event’s attention mask on each replay. For camera-conditioned events, include the normalized pose matrices in the warmup’s `norm_extrinsics` field. Later requests with the same geometry can change the poses and caption. Switching between camera and camera-free inputs uses eager execution when the corresponding graph was not captured. Realtime sessions, multi-event requests and shapes omitted from warmup also run eagerly. Use the unquantized DiT and keep Cache-DiT, LoRA and compilation disabled for this configuration.
++Use the same event geometry in the request. The graph reuses the padded text shape and reads the current event’s attention mask on each replay. For camera-conditioned events, include the normalized pose matrices in the warmup’s `norm_extrinsics` field. Later requests with the same geometry can change the poses and caption. Switching between camera and camera-free inputs uses eager execution when the corresponding graph was not captured. For camera-free multi-event requests, warm up with the same event lengths used in serving. Each attention layer reads history from the current session, and cache writes run eagerly between events. Realtime sessions, camera-conditioned multi-event requests and shapes omitted from warmup run eagerly. Use the unquantized DiT and keep Cache-DiT, LoRA and compilation disabled for this configuration.
+ 
+ ### Weights
+ 
+diff --git a/python/sglang/multimodal_gen/runtime/models/dits/nomas_graph.py b/python/sglang/multimodal_gen/runtime/models/dits/nomas_graph.py
+index 9f3a703..43ef2ac 100644
+--- a/python/sglang/multimodal_gen/runtime/models/dits/nomas_graph.py
++++ b/python/sglang/multimodal_gen/runtime/models/dits/nomas_graph.py
+@@ -1,11 +1,9 @@
+ # SPDX-License-Identifier: Apache-2.0
+-"""Capture a cache-free Nomas prediction while evaluating the current event mask eagerly."""
++"""Capture Nomas predictions while reading the current event mask and history at graph breaks."""
+ 
+ from contextvars import ContextVar
+ 
+ import torch
+-from torch import nn
+-
+ from sglang.multimodal_gen.runtime.breakable_cuda_graph.runner import (
+     BaseBreakableCudaGraphRunner,
+ )
+@@ -13,6 +11,7 @@ from sglang.multimodal_gen.runtime.models.dits.nomas import NomasSegmentContext
+ from sglang.srt.model_executor.runner_backend_utils.breakable_cuda_graph import (
+     eager_on_graph,
+ )
++from torch import nn
+ 
+ 
+ class _SegmentPrediction(nn.Module):
+@@ -20,16 +19,25 @@ class _SegmentPrediction(nn.Module):
+         super().__init__()
+         self.model = model
+         self.empty_cache = model.allocate_cache(0)
++        self.layer_indices = {
++            id(layer): i for i, layer in enumerate(self.empty_cache.layers)
++        }
+         self.attention = ContextVar("nomas_offline_attention")
+ 
++    def attend(self, q, k, v, layer_cache, valid_length):
++        # Only the layer number is bound at capture. The request owns its K/V.
++        return self._attend(q, k, v, self.layer_indices[id(layer_cache)])
++
+     @eager_on_graph(
+         output_factory=lambda self, q, k, v, *_: torch.empty_like(
+             q.transpose(1, 2), memory_format=torch.contiguous_format
+         ).transpose(1, 2)
+     )
+-    def attend(self, q, k, v, layer_cache, valid_length):
+-        # The valid prefix and action windows can change without changing the shape.
+-        return self.attention.get()(q, k, v)
++    def _attend(self, q, k, v, layer_index):
++        attention, cache = self.attention.get()
++        if cache.valid_length:
++            return attention(q, k, v, cache.layers[layer_index], cache.valid_length)
++        return attention(q, k, v)
+ 
+     def forward(
+         self,
+@@ -60,7 +68,7 @@ class NomasGraphRunner(BaseBreakableCudaGraphRunner):
+     def __init__(self, model):
+         super().__init__(_SegmentPrediction(model), model.device)
+ 
+-    def predict(self, hidden_states, timestep, condition, context, *, warmup):
++    def predict(self, hidden_states, timestep, condition, context, *, warmup, cache):
+         inputs = dict(
+             hidden_states=hidden_states,
+             timestep=timestep,
+@@ -70,7 +78,12 @@ class NomasGraphRunner(BaseBreakableCudaGraphRunner):
+             camera_embedding=condition.camera_embedding,
+             camera_has_mask=condition.camera_has_mask,
+         )
+-        token = self.transformer.attention.set(context.attention)
++        if (
++            context.history_length != cache.valid_length
++            or context.frame_offset != cache.frame_offset
++        ):
++            raise ValueError("stale Nomas segment context; rebuild after cache changes")
++        token = self.transformer.attention.set((context.attention, cache))
+         try:
+             if warmup:
+                 self.capture(**inputs)
+diff --git a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/denoise_loop.py b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/denoise_loop.py
+index 11e98e5..9b4448d 100644
+--- a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/denoise_loop.py
++++ b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/denoise_loop.py
+@@ -6,7 +6,6 @@ import threading
+ 
+ import torch
+ from msgspec import Struct
+-
+ from sglang.multimodal_gen.runtime.models.dits.nomas import NomasTransformer3DModel
+ 
+ 
+@@ -232,7 +231,9 @@ class NomasLatentSession:
+                     if graph_predict is None:
+                         pred, _ = self.model.predict(latent, timestep, **kwargs)
+                     else:
+-                        pred = graph_predict(latent, timestep, condition, context)
++                        pred = graph_predict(
++                            latent, timestep, condition, context, cache=self.cache
++                        )
+                     latent = (
+                         latent.float()
+                         + pred.float() * (sigmas[index + 1] - sigmas[index])
+diff --git a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/stages.py b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/stages.py
+index 4f49867..5b83b17 100644
+--- a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/stages.py
++++ b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/nomas/stages.py
+@@ -11,7 +11,6 @@ from functools import partial
+ import torch
+ import torch.distributed as dist
+ from msgspec.structs import replace
+-
+ from sglang.multimodal_gen import envs
+ from sglang.multimodal_gen.runtime.disaggregation.roles import RoleType
+ from sglang.multimodal_gen.runtime.distributed.group_coordinator import (
+@@ -247,7 +246,7 @@ class NomasDenoisingStage(PipelineStage):
+             and batch.latents.is_cuda
+             and torch.version.hip is None
+             and batch.latents.dtype == torch.bfloat16
+-            and capacity == 0
++            and (capacity == 0 or batch.norm_extrinsics is None)
+             and model.quant_config is None
+             and model.attention_backend == "flex"
+         ):
+diff --git a/python/sglang/multimodal_gen/test/unit/test_nomas.py b/python/sglang/multimodal_gen/test/unit/test_nomas.py
+index 0e850a4..9a7c00b 100644
+--- a/python/sglang/multimodal_gen/test/unit/test_nomas.py
++++ b/python/sglang/multimodal_gen/test/unit/test_nomas.py
+@@ -9,8 +9,6 @@ from unittest.mock import patch
+ import pytest
+ import torch
+ from safetensors.torch import save_file
+-from torch.nn import functional as F
+-
+ from sglang.multimodal_gen.configs.models.dits.nomas import NomasArchConfig, NomasConfig
+ from sglang.multimodal_gen.configs.models.vaes.nomas import (
+     NomasVAEArchConfig,
+@@ -61,6 +59,7 @@ from sglang.multimodal_gen.runtime.pipelines_core.stages.model_specific_stages.n
+     NomasSegmentCondition,
+ )
+ from sglang.multimodal_gen.runtime.platforms import current_platform
++from torch.nn import functional as F
+ 
+ # The framework's parallel linears resolve the TP group at construction.
+ pytestmark = pytest.mark.usefixtures("single_process_model_parallel")
+@@ -1751,3 +1750,56 @@ if __name__ == "__main__":
+     import sys
+ 
+     sys.exit(pytest.main([__file__]))
++
++
++@pytest.mark.skipif(
++    not torch.cuda.is_available() or torch.version.hip is not None,
++    reason="requires CUDA",
++)
++@torch.inference_mode()
++def test_offline_graph_uses_current_per_layer_history():
++    from functools import partial
++
++    from msgspec.structs import replace
++
++    model = tiny_model("cuda", "flex").bfloat16()
++    runner = model.offline_graph(warmup=True)
++    shape = (2, 2, 2)
++    second = replace(
++        condition("cuda", torch.bfloat16, True),
++        camera_embedding=None,
++        camera_has_mask=None,
++    )
++    finals = []
++    for i, padded in enumerate((True, False, True)):
++        first = replace(
++            condition("cuda", torch.bfloat16, padded),
++            camera_embedding=None,
++            camera_has_mask=None,
++        )
++
++        def generate(predict):
++            session = NomasLatentSession(model, cache_capacity=16, seed=17, steps=2)
++            first_latent = session.generate_segment(
++                shape, first, cache_segment=True, graph_predict=predict
++            )
++            assert session.cache.valid_length == 16
++            history = [
++                {k: t.clone() for k, t in v.items()} for v in session.cache.layers
++            ]
++            second_latent = session.generate_segment(
++                shape, second, cache_segment=False, graph_predict=predict
++            )
++            return first_latent, history, second_latent
++
++        ref, reference_cache, last = generate(None)
++        out, cache, actual = generate(partial(runner.predict, warmup=i == 0))
++        assert torch.equal(ref, out) and torch.equal(last, actual)
++        assert len(runner.entries) == 1
++        for ref_layer, layer in zip(reference_cache, cache, strict=True):
++            for name in ("k", "v"):
++                assert torch.equal(ref_layer[name], layer[name])
++        finals.append(actual)
++    assert torch.equal(finals[0], finals[2]) and not torch.equal(finals[0], finals[1])
++    model.release_cuda_graphs()
++    assert not runner.entries and model.offline_graph(warmup=False) is None
