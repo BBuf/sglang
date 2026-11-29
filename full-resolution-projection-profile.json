@@ -1,0 +1,1374 @@
+{
+  "main": {
+    "source": "075ccb8add6d69f5a1954fae1bce3920adc422ef",
+    "profile": {
+      "rank": 0,
+      "trace_sha256": "fea27187f4f59775b9adddb37920f4370cd54600b4ace7a547922afb9cfa41bd",
+      "projection_forwards": 432,
+      "projection_kernels": {
+        "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8::Params)": 432
+      },
+      "projection_gpu_ms": 59.709019999999995,
+      "denoise_stage_ms": 4534.182688,
+      "collective_kernels": 0,
+      "collective_order_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "active_collective_ms": 0.0,
+      "exposed_collective_ms": 0.0,
+      "stage_gpu_active_ms": 4414.420861328125,
+      "top_stage_device_operators": [
+        {
+          "operator": "triton_tem_fused_flex_attention_0",
+          "calls": 432,
+          "gpu_ms": 2012.2570322265624
+        },
+        {
+          "operator": "aten::addmm",
+          "calls": 7067,
+          "gpu_ms": 1466.51344140625
+        },
+        {
+          "operator": "aten::copy_",
+          "calls": 4551,
+          "gpu_ms": 269.5944716796875
+        },
+        {
+          "operator": "aten::native_layer_norm",
+          "calls": 1768,
+          "gpu_ms": 93.042341796875
+        },
+        {
+          "operator": "aten::gelu",
+          "calls": 864,
+          "gpu_ms": 91.905607421875
+        },
+        {
+          "operator": "aten::add",
+          "calls": 1793,
+          "gpu_ms": 81.6175703125
+        },
+        {
+          "operator": "aten::cat",
+          "calls": 1319,
+          "gpu_ms": 74.9693359375
+        },
+        {
+          "operator": "sglang::diffusion_residual_gate_add",
+          "calls": 1728,
+          "gpu_ms": 69.4421162109375
+        },
+        {
+          "operator": "aten::mm",
+          "calls": 864,
+          "gpu_ms": 60.89244140625
+        },
+        {
+          "operator": "triton_poi_fused__to_copy_add_mul_unsqueeze_0",
+          "calls": 1728,
+          "gpu_ms": 59.22796875
+        },
+        {
+          "operator": "aten::mul",
+          "calls": 2256,
+          "gpu_ms": 45.473962890625
+        },
+        {
+          "operator": "sglang::rmsnorm_mean_square_bitexact",
+          "calls": 864,
+          "gpu_ms": 38.625041015625
+        },
+        {
+          "operator": "triton_poi_fused__to_copy_add_mul_neg_rsqrt_stack_unbind_view_0",
+          "calls": 864,
+          "gpu_ms": 31.07326171875
+        },
+        {
+          "operator": "aten::mean",
+          "calls": 864,
+          "gpu_ms": 3.9039072265625
+        },
+        {
+          "operator": "aten::pow",
+          "calls": 867,
+          "gpu_ms": 3.5172197265625
+        },
+        {
+          "operator": "aten::index",
+          "calls": 432,
+          "gpu_ms": 3.47572265625
+        },
+        {
+          "operator": "aten::silu",
+          "calls": 1361,
+          "gpu_ms": 2.5508134765625
+        },
+        {
+          "operator": "aten::_efficient_attention_forward",
+          "calls": 16,
+          "gpu_ms": 2.3232958984375
+        },
+        {
+          "operator": "aten::floor_divide",
+          "calls": 432,
+          "gpu_ms": 0.906525390625
+        },
+        {
+          "operator": "aten::rsqrt",
+          "calls": 864,
+          "gpu_ms": 0.880220703125
+        },
+        {
+          "operator": "aten::cudnn_convolution",
+          "calls": 24,
+          "gpu_ms": 0.8155849609375
+        },
+        {
+          "operator": "triton_red_fused__to_copy_arange_bitwise_and_bitwise_or_clamp_constant_pad_nd_eq_gt_index_lt_permute_sum_unsqueeze_view_1",
+          "calls": 1,
+          "gpu_ms": 0.3972158203125
+        },
+        {
+          "operator": "aten::add_",
+          "calls": 8,
+          "gpu_ms": 0.3525419921875
+        },
+        {
+          "operator": "aten::arange",
+          "calls": 440,
+          "gpu_ms": 0.346955078125
+        },
+        {
+          "operator": "aten::sum",
+          "calls": 17,
+          "gpu_ms": 0.0809599609375
+        },
+        {
+          "operator": "aten::fill_",
+          "calls": 78,
+          "gpu_ms": 0.067244140625
+        },
+        {
+          "operator": "aten::where",
+          "calls": 16,
+          "gpu_ms": 0.040830078125
+        },
+        {
+          "operator": "aten::sin",
+          "calls": 19,
+          "gpu_ms": 0.0313271484375
+        },
+        {
+          "operator": "aten::cos",
+          "calls": 19,
+          "gpu_ms": 0.0311689453125
+        },
+        {
+          "operator": "aten::sort",
+          "calls": 4,
+          "gpu_ms": 0.0151025390625
+        }
+      ],
+      "residual_operator_shapes": [
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              11440,
+              2048
+            ],
+            [
+              1,
+              11440,
+              2048
+            ],
+            []
+          ],
+          "calls": 432,
+          "gpu_ms": 79.135974609375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              12720,
+              16,
+              128
+            ],
+            [
+              1,
+              12720,
+              1,
+              1
+            ]
+          ],
+          "calls": 432,
+          "gpu_ms": 33.77658203125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              16,
+              128
+            ],
+            [
+              1,
+              1280,
+              16,
+              1
+            ]
+          ],
+          "calls": 864,
+          "gpu_ms": 5.8645400390625
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              16,
+              128
+            ],
+            [
+              128
+            ]
+          ],
+          "calls": 864,
+          "gpu_ms": 4.4174482421875
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              11440,
+              2048
+            ],
+            [
+              1,
+              1,
+              2048
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.96768359375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              11440,
+              2048
+            ],
+            [
+              1,
+              1,
+              2048
+            ]
+          ],
+          "calls": 8,
+          "gpu_ms": 0.929345703125
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              1280,
+              16,
+              1
+            ],
+            [],
+            []
+          ],
+          "calls": 864,
+          "gpu_ms": 0.83987109375
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              11440
+            ],
+            [],
+            []
+          ],
+          "calls": 432,
+          "gpu_ms": 0.50104296875
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              2048
+            ],
+            [
+              1,
+              1,
+              2048
+            ]
+          ],
+          "calls": 32,
+          "gpu_ms": 0.1779501953125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              2048
+            ],
+            [
+              1,
+              1280,
+              1
+            ]
+          ],
+          "calls": 16,
+          "gpu_ms": 0.149310546875
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              1280,
+              2048
+            ],
+            [
+              1,
+              1280,
+              2048
+            ],
+            []
+          ],
+          "calls": 32,
+          "gpu_ms": 0.1235908203125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              3584
+            ],
+            [
+              1,
+              1280,
+              1
+            ]
+          ],
+          "calls": 8,
+          "gpu_ms": 0.1135673828125
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              1,
+              2048
+            ],
+            [],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.0271044921875
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              128
+            ]
+          ],
+          "calls": 16,
+          "gpu_ms": 0.0204814453125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.013470703125
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.0133759765625
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              2048
+            ],
+            [
+              1,
+              2048
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.0077109375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              11440,
+              1
+            ],
+            [
+              28
+            ]
+          ],
+          "calls": 2,
+          "gpu_ms": 0.0036806640625
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              28
+            ],
+            []
+          ],
+          "calls": 2,
+          "gpu_ms": 0.00217578125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              49,
+              4,
+              4
+            ],
+            [
+              49,
+              4,
+              4
+            ]
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0016640625
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              11440,
+              1
+            ],
+            [
+              8
+            ]
+          ],
+          "calls": 1,
+          "gpu_ms": 0.00147265625
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              13,
+              64
+            ],
+            [
+              1,
+              13,
+              64
+            ],
+            []
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0012158203125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ]
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0011533203125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              8
+            ],
+            []
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0011201171875
+        }
+      ],
+      "top_stage_kernels": [
+        {
+          "symbol": "triton_tem_fused_flex_attention_0",
+          "calls": 432,
+          "gpu_ms": 2012.2570322265624
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8::Params)",
+          "calls": 3496,
+          "gpu_ms": 1367.624775390625
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "calls": 878,
+          "gpu_ms": 178.3664013671875
+        },
+        {
+          "symbol": "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<float, float, false>(int, float, float const*, float const*, float const*, float*, float*, float*)",
+          "calls": 1768,
+          "gpu_ms": 93.042341796875
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#4}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>, false>(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#4}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>)",
+          "calls": 864,
+          "gpu_ms": 91.905607421875
+        },
+        {
+          "symbol": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+          "calls": 2715,
+          "gpu_ms": 88.303755859375
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<c10::BFloat16> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<c10::BFloat16> const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<c10::BFloat16> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<c10::BFloat16> const&)::{lambda(int)#1})",
+          "calls": 440,
+          "gpu_ms": 79.4885166015625
+        },
+        {
+          "symbol": "void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 2, 128, 1, 16, 8>(char*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 128, 1>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+          "calls": 1296,
+          "gpu_ms": 74.9383583984375
+        },
+        {
+          "symbol": "_rga_transposed",
+          "calls": 864,
+          "gpu_ms": 63.004830078125
+        },
+        {
+          "symbol": "triton_poi_fused__to_copy_add_mul_unsqueeze_0",
+          "calls": 1728,
+          "gpu_ms": 59.22796875
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8::Params)",
+          "calls": 1744,
+          "gpu_ms": 58.351275390625
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_tn_align8::Params)",
+          "calls": 448,
+          "gpu_ms": 56.51493359375
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align8>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align8::Params)",
+          "calls": 1731,
+          "gpu_ms": 42.6936484375
+        },
+        {
+          "symbol": "_mean_square_kernel",
+          "calls": 864,
+          "gpu_ms": 38.625041015625
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+          "calls": 448,
+          "gpu_ms": 33.925892578125
+        },
+        {
+          "symbol": "triton_poi_fused__to_copy_add_mul_neg_rsqrt_stack_unbind_view_0",
+          "calls": 864,
+          "gpu_ms": 31.07326171875
+        },
+        {
+          "symbol": "void sglang::residual_gate_add::(anonymous namespace)::residual_gate_add_broadcast_kernel<__nv_bfloat16, 8>(__nv_bfloat16*, __nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16 const*, long, long)",
+          "calls": 864,
+          "gpu_ms": 6.4372861328125
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+          "calls": 883,
+          "gpu_ms": 5.8901748046875
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+          "calls": 904,
+          "gpu_ms": 4.7089658203125
+        },
+        {
+          "symbol": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4>)",
+          "calls": 864,
+          "gpu_ms": 3.9039072265625
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>)",
+          "calls": 864,
+          "gpu_ms": 3.51197265625
+        },
+        {
+          "symbol": "void at::native::vectorized_gather_kernel<16, long>(char*, char*, long*, int, long, long, long, long, bool)",
+          "calls": 432,
+          "gpu_ms": 3.47572265625
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+          "calls": 937,
+          "gpu_ms": 2.866904296875
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::silu_kernel(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>, false>(int, at::native::(anonymous namespace)::silu_kernel(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>)",
+          "calls": 1361,
+          "gpu_ms": 2.5508134765625
+        }
+      ]
+    },
+    "peaks": {
+      "0": 52246
+    }
+  },
+  "head": {
+    "source": "b8eb64596b2c22737a5fcc9c8c3e6f193569a93a",
+    "profile": {
+      "rank": 0,
+      "trace_sha256": "8bd8e4ce6f6370fab146f59301320ededb639183280c4733ab60f13f7a3ca3b9",
+      "projection_forwards": 54,
+      "projection_kernels": {
+        "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8::Params)": 54
+      },
+      "projection_gpu_ms": 7.423050999999999,
+      "denoise_stage_ms": 4424.992759,
+      "collective_kernels": 0,
+      "collective_order_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "active_collective_ms": 0.0,
+      "exposed_collective_ms": 0.0,
+      "stage_gpu_active_ms": 4303.7915703125,
+      "top_stage_device_operators": [
+        {
+          "operator": "triton_tem_fused_flex_attention_0",
+          "calls": 432,
+          "gpu_ms": 2011.5370126953126
+        },
+        {
+          "operator": "aten::addmm",
+          "calls": 6311,
+          "gpu_ms": 1463.9759716796875
+        },
+        {
+          "operator": "aten::copy_",
+          "calls": 4605,
+          "gpu_ms": 267.73170703125
+        },
+        {
+          "operator": "aten::gelu",
+          "calls": 864,
+          "gpu_ms": 93.30846484375
+        },
+        {
+          "operator": "aten::native_layer_norm",
+          "calls": 1768,
+          "gpu_ms": 92.5295087890625
+        },
+        {
+          "operator": "aten::cat",
+          "calls": 1319,
+          "gpu_ms": 74.9186611328125
+        },
+        {
+          "operator": "sglang::diffusion_residual_gate_add",
+          "calls": 1728,
+          "gpu_ms": 68.7935703125
+        },
+        {
+          "operator": "triton_poi_fused__to_copy_add_mul_unsqueeze_0",
+          "calls": 1728,
+          "gpu_ms": 60.3276513671875
+        },
+        {
+          "operator": "aten::mul",
+          "calls": 2256,
+          "gpu_ms": 45.559650390625
+        },
+        {
+          "operator": "sglang::rmsnorm_mean_square_bitexact",
+          "calls": 864,
+          "gpu_ms": 39.1283837890625
+        },
+        {
+          "operator": "aten::add",
+          "calls": 1361,
+          "gpu_ms": 32.5272685546875
+        },
+        {
+          "operator": "triton_poi_fused__to_copy_add_mul_neg_rsqrt_stack_unbind_view_0",
+          "calls": 864,
+          "gpu_ms": 30.9223046875
+        },
+        {
+          "operator": "aten::mm",
+          "calls": 108,
+          "gpu_ms": 7.585005859375
+        },
+        {
+          "operator": "aten::mean",
+          "calls": 864,
+          "gpu_ms": 3.8958291015625
+        },
+        {
+          "operator": "aten::pow",
+          "calls": 867,
+          "gpu_ms": 3.50593359375
+        },
+        {
+          "operator": "aten::_efficient_attention_forward",
+          "calls": 16,
+          "gpu_ms": 2.32502734375
+        },
+        {
+          "operator": "aten::silu",
+          "calls": 983,
+          "gpu_ms": 2.007447265625
+        },
+        {
+          "operator": "aten::rsqrt",
+          "calls": 864,
+          "gpu_ms": 0.8850869140625
+        },
+        {
+          "operator": "aten::cudnn_convolution",
+          "calls": 24,
+          "gpu_ms": 0.8126435546875
+        },
+        {
+          "operator": "aten::index",
+          "calls": 54,
+          "gpu_ms": 0.435646484375
+        },
+        {
+          "operator": "triton_red_fused__to_copy_arange_bitwise_and_bitwise_or_clamp_constant_pad_nd_eq_gt_index_lt_permute_sum_unsqueeze_view_1",
+          "calls": 1,
+          "gpu_ms": 0.3968974609375
+        },
+        {
+          "operator": "aten::add_",
+          "calls": 8,
+          "gpu_ms": 0.354751953125
+        },
+        {
+          "operator": "aten::sum",
+          "calls": 17,
+          "gpu_ms": 0.0829453125
+        },
+        {
+          "operator": "aten::fill_",
+          "calls": 78,
+          "gpu_ms": 0.067119140625
+        },
+        {
+          "operator": "aten::where",
+          "calls": 16,
+          "gpu_ms": 0.0414716796875
+        },
+        {
+          "operator": "aten::cos",
+          "calls": 19,
+          "gpu_ms": 0.0313291015625
+        },
+        {
+          "operator": "aten::sin",
+          "calls": 19,
+          "gpu_ms": 0.0309091796875
+        },
+        {
+          "operator": "aten::sort",
+          "calls": 4,
+          "gpu_ms": 0.015103515625
+        },
+        {
+          "operator": "aten::div",
+          "calls": 11,
+          "gpu_ms": 0.0145615234375
+        },
+        {
+          "operator": "aten::all",
+          "calls": 3,
+          "gpu_ms": 0.008
+        }
+      ],
+      "residual_operator_shapes": [
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              12720,
+              16,
+              128
+            ],
+            [
+              1,
+              12720,
+              1,
+              1
+            ]
+          ],
+          "calls": 432,
+          "gpu_ms": 33.8376650390625
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              13,
+              880,
+              2048
+            ],
+            [
+              1,
+              13,
+              1,
+              2048
+            ],
+            [],
+            [
+              1,
+              13,
+              880,
+              2048
+            ]
+          ],
+          "calls": 432,
+          "gpu_ms": 30.5723662109375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              16,
+              128
+            ],
+            [
+              1,
+              1280,
+              16,
+              1
+            ]
+          ],
+          "calls": 864,
+          "gpu_ms": 5.87671875
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              16,
+              128
+            ],
+            [
+              128
+            ]
+          ],
+          "calls": 864,
+          "gpu_ms": 4.423572265625
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              11440,
+              2048
+            ],
+            [
+              1,
+              1,
+              2048
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.9350419921875
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              11440,
+              2048
+            ],
+            [
+              1,
+              1,
+              2048
+            ]
+          ],
+          "calls": 8,
+          "gpu_ms": 0.9331201171875
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              1280,
+              16,
+              1
+            ],
+            [],
+            []
+          ],
+          "calls": 864,
+          "gpu_ms": 0.8467998046875
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              2048
+            ],
+            [
+              1,
+              1,
+              2048
+            ]
+          ],
+          "calls": 32,
+          "gpu_ms": 0.1767021484375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              2048
+            ],
+            [
+              1,
+              1280,
+              1
+            ]
+          ],
+          "calls": 16,
+          "gpu_ms": 0.151517578125
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              1280,
+              2048
+            ],
+            [
+              1,
+              1280,
+              2048
+            ],
+            []
+          ],
+          "calls": 32,
+          "gpu_ms": 0.1238447265625
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1280,
+              3584
+            ],
+            [
+              1,
+              1280,
+              1
+            ]
+          ],
+          "calls": 8,
+          "gpu_ms": 0.1154873046875
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              1,
+              2048
+            ],
+            [],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.026974609375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              128
+            ]
+          ],
+          "calls": 16,
+          "gpu_ms": 0.0203203125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.0133759765625
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.0133134765625
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              2048
+            ],
+            [
+              1,
+              2048
+            ],
+            []
+          ],
+          "calls": 8,
+          "gpu_ms": 0.0077109375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              11440,
+              1
+            ],
+            [
+              28
+            ]
+          ],
+          "calls": 2,
+          "gpu_ms": 0.0036162109375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              28
+            ],
+            []
+          ],
+          "calls": 2,
+          "gpu_ms": 0.002208984375
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              49,
+              4,
+              4
+            ],
+            [
+              49,
+              4,
+              4
+            ]
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0016962890625
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              11440,
+              1
+            ],
+            [
+              8
+            ]
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0014404296875
+        },
+        {
+          "operator": "aten::add",
+          "inputs": [
+            [
+              1,
+              13,
+              64
+            ],
+            [
+              1,
+              13,
+              64
+            ],
+            []
+          ],
+          "calls": 1,
+          "gpu_ms": 0.001216796875
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ],
+            [
+              1,
+              32,
+              13,
+              22,
+              40
+            ]
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0011533203125
+        },
+        {
+          "operator": "aten::mul",
+          "inputs": [
+            [
+              8
+            ],
+            []
+          ],
+          "calls": 1,
+          "gpu_ms": 0.0010556640625
+        }
+      ],
+      "top_stage_kernels": [
+        {
+          "symbol": "triton_tem_fused_flex_attention_0",
+          "calls": 432,
+          "gpu_ms": 2011.5370126953126
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_256x128_32x3_tn_align8::Params)",
+          "calls": 3118,
+          "gpu_ms": 1314.20000390625
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+          "calls": 878,
+          "gpu_ms": 173.9255693359375
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#4}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>, false>(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#4}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>)",
+          "calls": 864,
+          "gpu_ms": 93.30846484375
+        },
+        {
+          "symbol": "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<float, float, false>(int, float, float const*, float const*, float const*, float*, float*, float*)",
+          "calls": 1768,
+          "gpu_ms": 92.5295087890625
+        },
+        {
+          "symbol": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+          "calls": 2715,
+          "gpu_ms": 90.7780390625
+        },
+        {
+          "symbol": "void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 2, 128, 1, 16, 8>(char*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 128, 1>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+          "calls": 1296,
+          "gpu_ms": 74.8877822265625
+        },
+        {
+          "symbol": "_rga_transposed",
+          "calls": 864,
+          "gpu_ms": 62.32674609375
+        },
+        {
+          "symbol": "triton_poi_fused__to_copy_add_mul_unsqueeze_0",
+          "calls": 1728,
+          "gpu_ms": 60.3276513671875
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x128_32x4_tn_align8::Params)",
+          "calls": 1744,
+          "gpu_ms": 58.3744208984375
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_tn_align8>(cutlass_80_tensorop_bf16_s16816gemm_relu_bf16_128x256_32x3_tn_align8::Params)",
+          "calls": 448,
+          "gpu_ms": 56.431837890625
+        },
+        {
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align8>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align8::Params)",
+          "calls": 975,
+          "gpu_ms": 41.342431640625
+        },
+        {
+          "symbol": "_mean_square_kernel",
+          "calls": 864,
+          "gpu_ms": 39.1283837890625
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+          "calls": 448,
+          "gpu_ms": 33.9891826171875
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<c10::BFloat16> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<c10::BFloat16> const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<c10::BFloat16> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<c10::BFloat16> const&)::{lambda(int)#1})",
+          "calls": 440,
+          "gpu_ms": 30.9271181640625
+        },
+        {
+          "symbol": "triton_poi_fused__to_copy_add_mul_neg_rsqrt_stack_unbind_view_0",
+          "calls": 864,
+          "gpu_ms": 30.9223046875
+        },
+        {
+          "symbol": "void sglang::residual_gate_add::(anonymous namespace)::residual_gate_add_broadcast_kernel<__nv_bfloat16, 8>(__nv_bfloat16*, __nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16 const*, long, long)",
+          "calls": 864,
+          "gpu_ms": 6.46682421875
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+          "calls": 883,
+          "gpu_ms": 5.902095703125
+        },
+        {
+          "symbol": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+          "calls": 904,
+          "gpu_ms": 4.71576171875
+        },
+        {
+          "symbol": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4>)",
+          "calls": 864,
+          "gpu_ms": 3.8958291015625
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>)",
+          "calls": 864,
+          "gpu_ms": 3.50071875
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+          "calls": 937,
+          "gpu_ms": 2.8723154296875
+        },
+        {
+          "symbol": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 16,
+          "gpu_ms": 2.32502734375
+        },
+        {
+          "symbol": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::silu_kernel(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>, false>(int, at::native::(anonymous namespace)::silu_kernel(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>)",
+          "calls": 983,
+          "gpu_ms": 2.007447265625
+        }
+      ]
+    },
+    "peaks": {
+      "0": 52066
+    }
+  }
+}
