@@ -1,0 +1,63 @@
+diff --git a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/input_validation.py b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/input_validation.py
+index 4d47668..67f34ef 100644
+--- a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/input_validation.py
++++ b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/input_validation.py
+@@ -82,6 +82,16 @@ class InputValidationStage(PipelineStage):
+     def load_condition_image(self, image):
+         return load_image(image)
+ 
++    def _load_condition_images(self, paths):
++        images = []
++        for path in paths:
++            if path.endswith(".mp4"):
++                image = load_video(path, max_frames=1)[0]
++            else:
++                image = self.load_condition_image(path)
++            images.append(image)
++        return images
++
+     def iter_sequential_requests(
+         self, batch: Req, server_args: ServerArgs
+     ) -> Iterator[Req]:
+@@ -431,13 +441,7 @@ class InputValidationStage(PipelineStage):
+         # @TODO(Wei) hard-coded for wan2.2 5b ti2v for now. Should put this in image_encoding stage
+         if batch.image_path is not None:
+             if isinstance(batch.image_path, list):
+-                batch.condition_image = []
+-                for path in batch.image_path:
+-                    if path.endswith(".mp4"):
+-                        image = load_video(path, max_frames=1)[0]
+-                    else:
+-                        image = self.load_condition_image(path)
+-                    batch.condition_image.append(image)
++                batch.condition_image = self._load_condition_images(batch.image_path)
+ 
+                 # Use the first image for size reference
+                 condition_image_width = batch.condition_image[0].width
+diff --git a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py
+index 84fb5b9..30883a2 100644
+--- a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py
++++ b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py
+@@ -1,5 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ import math
++import os
++from concurrent.futures import ThreadPoolExecutor
+ 
+ import torch
+ from PIL import Image
+@@ -60,6 +62,14 @@ def reference_size(width, height, area=1024 * 1024):
+ 
+ 
+ class QwenImage21InputValidationStage(InputValidationStage):
++    def _load_condition_images(self, paths):
++        if len(paths) < 2 or not all(
++            os.path.isfile(path) and not path.endswith(".mp4") for path in paths
++        ):
++            return super()._load_condition_images(paths)
++        with ThreadPoolExecutor(max_workers=2) as workers:
++            return list(workers.map(self.load_condition_image, paths))
++
+     def load_condition_image(self, image):
+         return load_image(image, convert_method=lambda image: image.convert("RGBA"))
+ 
