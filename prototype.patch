@@ -1,0 +1,59 @@
+diff --git a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py
+index 84fb5b9..d7c76a0 100644
+--- a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py
++++ b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image21.py
+@@ -6,10 +6,12 @@ from PIL import Image
+ 
+ from sglang.multimodal_gen.runtime.cache.conditioning import (
+     cached_encoder_call,
++    cached_vae_call,
+     use_gpu_conditioning_hash,
+ )
+ from sglang.multimodal_gen.runtime.distributed import (
+     get_local_torch_device,
++    get_replica_group,
+     get_sp_group,
+     get_tp_group,
+     model_parallel_is_initialized,
+@@ -199,6 +201,17 @@ class QwenImage21EncodingStage(PipelineStage):
+         ids = inputs.input_ids[0, valid][self.drop_idx :]
+         return collapse_image_slots(hidden, ids, self.image_token_id)
+ 
++    @staticmethod
++    def _reference_mode(vae, image, device, channels, gpu_hash):
++        pixels = torch.frombuffer(bytearray(image.tobytes()), dtype=torch.uint8).reshape(
++            image.height, image.width, channels
++        )
++        # Preserve the reference batch stride for identical cuDNN rounding.
++        pixels = pixels[None].permute(0, 3, 1, 2).unsqueeze(2).float() / 255.0
++        pixels = (2 * pixels - 1).to(device=device, dtype=torch.bfloat16)
++        with use_gpu_conditioning_hash(enabled=gpu_hash):
++            return vae.encode(pixels).mode()
++
+     def forward(self, batch, server_args):
+         config = server_args.pipeline_config
+         ac = config.vae_config.arch_config
+@@ -228,16 +241,13 @@ class QwenImage21EncodingStage(PipelineStage):
+             ) as vae:
+                 vae.use_tiling = config.vae_tiling
+                 for image in resized:
+-                    pixels = torch.frombuffer(
+-                        bytearray(image.tobytes()), dtype=torch.uint8
+-                    ).reshape(image.height, image.width, ac.in_channels)
+-                    # preserve the reference's batch stride for identical cuDNN convolution rounding
+-                    pixels = (
+-                        pixels[None].permute(0, 3, 1, 2).unsqueeze(2).float() / 255.0
+-                    )
+-                    pixels = (2 * pixels - 1).to(device=device, dtype=torch.bfloat16)
+-                    with use_gpu_conditioning_hash(enabled=len(resized) > 1):
+-                        latent = vae.encode(pixels).mode()
++                    def encode():
++                        return self._reference_mode(vae, image, device, ac.in_channels, len(resized) > 1)
++
++                    if not model_parallel_is_initialized() or get_replica_group().world_size == 1:
++                        latent = cached_vae_call(vae, "qwen21_reference_mode", (image, device, ac.in_channels), encode)
++                    else:
++                        latent = encode()
+                     stats_key = (latent.dtype, latent.device)
+                     if stats_key not in self.latent_stats:
+                         self.latent_stats[stats_key] = tuple(
