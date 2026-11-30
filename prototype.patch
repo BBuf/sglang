@@ -1,0 +1,24 @@
+diff --git a/python/sglang/multimodal_gen/runtime/models/dits/nomas.py b/python/sglang/multimodal_gen/runtime/models/dits/nomas.py
+index 6a55ef5..0031335 100644
+--- a/python/sglang/multimodal_gen/runtime/models/dits/nomas.py
++++ b/python/sglang/multimodal_gen/runtime/models/dits/nomas.py
+@@ -31,6 +31,7 @@ from sglang.multimodal_gen.runtime.layers.mlp import MLP
+ from sglang.multimodal_gen.runtime.layers.quantization.quanto_int8 import (
+     QuantoInt8LinearMethod,
+ )
++from sglang.multimodal_gen.runtime.layers.usp import _usp_input_all_to_all_qkv
+ from sglang.multimodal_gen.runtime.layers.visual_embedding import ModulateProjection
+ from sglang.multimodal_gen.runtime.loader.nomas_weights import (
+     NomasInt8Config,
+@@ -173,7 +174,10 @@ class NomasDoubleStreamBlock(nn.Module):
+                 q = rms_norm_rotate(q_norm, q, rope, v.dtype)
+                 k = rms_norm_rotate(k_norm, k, rope, v.dtype)
+                 # Local tokens, all heads -> all tokens, local heads.
+-                q, k, v = (ulysses_all_to_all(x, self.info, 2, 1) for x in (q, k, v))
++                if self.info.sp_size == 2 and self.info.tp_size == 1:
++                    q, k, v = _usp_input_all_to_all_qkv(q, k, v)
++                else:
++                    q, k, v = (ulysses_all_to_all(x, self.info, 2, 1) for x in (q, k, v))
+             else:
+                 q, k = q_norm(q).to(v), k_norm(k).to(v)
+                 # Text is replicated; keep this rank's head slice.
