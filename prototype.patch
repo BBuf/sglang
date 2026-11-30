@@ -1,0 +1,94 @@
+diff --git a/python/sglang/multimodal_gen/runtime/models/dits/flux_2.py b/python/sglang/multimodal_gen/runtime/models/dits/flux_2.py
+index 8d865e9..3979669 100644
+--- a/python/sglang/multimodal_gen/runtime/models/dits/flux_2.py
++++ b/python/sglang/multimodal_gen/runtime/models/dits/flux_2.py
+@@ -69,6 +69,7 @@ from sglang.multimodal_gen.runtime.layers.linear import (
+     ColumnParallelLinear,
+     MergedColumnParallelLinear,
+     RowParallelLinear,
++    UnquantizedLinearMethod,
+ )
+ from sglang.multimodal_gen.runtime.layers.quantization.configs.base_config import (
+     QuantizationConfig,
+@@ -506,6 +507,31 @@ class Flux2SwiGLU(nn.Module):
+         return _flux2_swiglu(x, out)
+ 
+ 
++def _can_defer_projection(linear, hidden_states):
++    if (
++        type(linear) is not RowParallelLinear
++        or linear.tp_size != 2
++        or not linear.reduce_results
++        or not linear.input_is_parallel
++        or type(linear.quant_method) is not UnquantizedLinearMethod
++        or not current_platform.is_cuda()
++        or hidden_states.dtype != torch.bfloat16
++        or torch.compiler.is_compiling()
++        or torch.cuda.is_current_stream_capturing()
++    ):
++        return False
++    custom_ar = linear.tp_group.srt_custom_allreduce
++    return custom_ar is None or custom_ar.disabled
++
++
++def _project_and_reduce_async(linear, hidden_states):
++    output, _ = linear.apply_quant_method(hidden_states, linear.bias)
++    work = torch.distributed.all_reduce(
++        output, group=linear.tp_group.device_group, async_op=True
++    )
++    return output, work
++
++
+ class Flux2FeedForward(nn.Module):
+     def __init__(
+         self,
+@@ -876,13 +902,21 @@ class Flux2Attention(torch.nn.Module, AttentionModuleMixin):
+         hidden_states = hidden_states.flatten(2, 3)
+         hidden_states = hidden_states.to(query.dtype)
+ 
++        context_reduction = None
+         if encoder_hidden_states is not None:
+             encoder_hidden_states, hidden_states = split_seqs(
+                 hidden_states, encoder_hidden_states.shape[1], sp_txt_pad
+             )
+-            encoder_hidden_states, _ = self.to_add_out(encoder_hidden_states)
++            if _can_defer_projection(self.to_add_out, encoder_hidden_states):
++                encoder_hidden_states, context_reduction = _project_and_reduce_async(
++                    self.to_add_out, encoder_hidden_states
++                )
++            else:
++                encoder_hidden_states, _ = self.to_add_out(encoder_hidden_states)
+ 
+         hidden_states, _ = self.to_out[0](hidden_states)
++        if context_reduction is not None:
++            context_reduction.wait()
+         hidden_states = self.to_out[1](hidden_states)
+ 
+         if encoder_hidden_states is not None:
+@@ -1392,8 +1426,14 @@ class Flux2TransformerBlock(nn.Module):
+             gate=gate_msa,
+         )
+ 
+-        ff_output = self.ff(norm_hidden_states)
+-        hidden_states = _defer_gated_residual(hidden_states, ff_output, gate_mlp)
++        image_reduction = None
++        if _can_defer_projection(self.ff.linear_out, norm_hidden_states):
++            projected, _ = self.ff.linear_in(norm_hidden_states)
++            ff_output, image_reduction = _project_and_reduce_async(
++                self.ff.linear_out, self.ff.act_fn(projected)
++            )
++        else:
++            ff_output = self.ff(norm_hidden_states)
+ 
+         # Process attention outputs for the text stream (`encoder_hidden_states`).
+         norm_encoder_hidden_states, encoder_hidden_states = _flux2_norm_maybe_fp8(
+@@ -1412,6 +1452,9 @@ class Flux2TransformerBlock(nn.Module):
+         )
+ 
+         context_ff_output = self.ff_context(norm_encoder_hidden_states)
++        if image_reduction is not None:
++            image_reduction.wait()
++        hidden_states = _defer_gated_residual(hidden_states, ff_output, gate_mlp)
+         encoder_hidden_states = _defer_gated_residual(
+             encoder_hidden_states, context_ff_output, c_gate_mlp
+         )
