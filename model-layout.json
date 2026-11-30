@@ -1,0 +1,260 @@
+{
+  "configs": {
+    "model_index.json": {
+      "_class_name": "NomasPipeline",
+      "_diffusers_version": "0.37.0",
+      "tokenizer": [
+        "transformers",
+        "AutoTokenizer"
+      ],
+      "text_encoder": [
+        "transformers",
+        "Qwen2_5_VLForConditionalGeneration"
+      ],
+      "transformer": [
+        "diffusers",
+        "NomasTransformer3DModel"
+      ],
+      "vae": [
+        "diffusers",
+        "NomasPixelUMMDecoder"
+      ],
+      "scheduler": [
+        "diffusers",
+        "FlowMatchEulerDiscreteScheduler"
+      ]
+    },
+    "scheduler/scheduler_config.json": {
+      "_class_name": "FlowMatchEulerDiscreteScheduler",
+      "_diffusers_version": "0.42.0.dev0",
+      "base_image_seq_len": 256,
+      "base_shift": 0.5,
+      "invert_sigmas": false,
+      "max_image_seq_len": 4096,
+      "max_shift": 1.15,
+      "num_train_timesteps": 1000,
+      "shift": 5,
+      "shift_terminal": null,
+      "stochastic_sampling": false,
+      "time_shift_type": "exponential",
+      "use_beta_sigmas": false,
+      "use_dynamic_shifting": false,
+      "use_exponential_sigmas": false,
+      "use_karras_sigmas": false
+    },
+    "text_encoder/config.json": {
+      "architectures": [
+        "Qwen2_5_VLForConditionalGeneration"
+      ],
+      "attention_dropout": 0.0,
+      "bos_token_id": 151643,
+      "eos_token_id": 151645,
+      "vision_start_token_id": 151652,
+      "vision_end_token_id": 151653,
+      "vision_token_id": 151654,
+      "image_token_id": 151655,
+      "video_token_id": 151656,
+      "hidden_act": "silu",
+      "hidden_size": 3584,
+      "initializer_range": 0.02,
+      "intermediate_size": 18944,
+      "max_position_embeddings": 128000,
+      "max_window_layers": 28,
+      "model_type": "qwen2_5_vl",
+      "num_attention_heads": 28,
+      "num_hidden_layers": 28,
+      "num_key_value_heads": 4,
+      "rms_norm_eps": 1e-06,
+      "rope_theta": 1000000.0,
+      "sliding_window": 32768,
+      "tie_word_embeddings": false,
+      "torch_dtype": "bfloat16",
+      "transformers_version": "4.41.2",
+      "use_cache": true,
+      "use_sliding_window": false,
+      "vision_config": {
+        "depth": 32,
+        "hidden_act": "silu",
+        "hidden_size": 1280,
+        "intermediate_size": 3420,
+        "num_heads": 16,
+        "in_chans": 3,
+        "out_hidden_size": 3584,
+        "patch_size": 14,
+        "spatial_merge_size": 2,
+        "spatial_patch_size": 14,
+        "window_size": 112,
+        "fullatt_block_indexes": [
+          7,
+          15,
+          23,
+          31
+        ],
+        "tokens_per_second": 2,
+        "temporal_patch_size": 2
+      },
+      "rope_scaling": {
+        "type": "mrope",
+        "mrope_section": [
+          16,
+          24,
+          24
+        ]
+      },
+      "vocab_size": 152064,
+      "text_len": 1280
+    },
+    "transformer/config.json": {
+      "_class_name": "NomasTransformer3DModel",
+      "hidden_size": 2048,
+      "num_attention_heads": 16,
+      "num_layers": 54,
+      "in_channels": 32,
+      "out_channels": 32,
+      "text_states_dim": 3584,
+      "patch_size": [
+        1,
+        1,
+        1
+      ],
+      "rope_dim_list": [
+        16,
+        56,
+        56
+      ],
+      "rope_theta": 256.0,
+      "camera_chunk_size": 1
+    },
+    "vae/config.json": {
+      "_class_name": "NomasPixelUMMDecoder",
+      "scaling_factor": 1.0,
+      "temporal_compression_ratio": 4,
+      "spatial_compression_ratio": 32,
+      "hidden_size": 4096,
+      "intermediate_size": 12288,
+      "num_layers": 36,
+      "num_heads": 32,
+      "num_kv_heads": 8,
+      "head_dim": 128,
+      "rms_norm_eps": 1e-06,
+      "rope_theta_t": 1000000.0,
+      "rope_theta_hw": 10000.0,
+      "local_attention_tile": 8,
+      "temporal_window_latents": 10,
+      "temporal_overlap_latents": 5,
+      "num_steps": 1,
+      "denoising_step_list": [
+        0.999,
+        0.866,
+        0.634,
+        0.342
+      ],
+      "seed": 42
+    }
+  },
+  "links": {
+    "text_encoder/chat_template.json": [
+      "Qwen2.5-VL-7B-Instruct",
+      "chat_template.json"
+    ],
+    "text_encoder/generation_config.json": [
+      "Qwen2.5-VL-7B-Instruct",
+      "generation_config.json"
+    ],
+    "text_encoder/merges.txt": [
+      "Qwen2.5-VL-7B-Instruct",
+      "merges.txt"
+    ],
+    "text_encoder/model-00001-of-00005.safetensors": [
+      "Qwen2.5-VL-7B-Instruct",
+      "model-00001-of-00005.safetensors"
+    ],
+    "text_encoder/model-00002-of-00005.safetensors": [
+      "Qwen2.5-VL-7B-Instruct",
+      "model-00002-of-00005.safetensors"
+    ],
+    "text_encoder/model-00003-of-00005.safetensors": [
+      "Qwen2.5-VL-7B-Instruct",
+      "model-00003-of-00005.safetensors"
+    ],
+    "text_encoder/model-00004-of-00005.safetensors": [
+      "Qwen2.5-VL-7B-Instruct",
+      "model-00004-of-00005.safetensors"
+    ],
+    "text_encoder/model-00005-of-00005.safetensors": [
+      "Qwen2.5-VL-7B-Instruct",
+      "model-00005-of-00005.safetensors"
+    ],
+    "text_encoder/model.safetensors.index.json": [
+      "Qwen2.5-VL-7B-Instruct",
+      "model.safetensors.index.json"
+    ],
+    "text_encoder/preprocessor_config.json": [
+      "Qwen2.5-VL-7B-Instruct",
+      "preprocessor_config.json"
+    ],
+    "text_encoder/tokenizer.json": [
+      "Qwen2.5-VL-7B-Instruct",
+      "tokenizer.json"
+    ],
+    "text_encoder/tokenizer_config.json": [
+      "Qwen2.5-VL-7B-Instruct",
+      "tokenizer_config.json"
+    ],
+    "text_encoder/vocab.json": [
+      "Qwen2.5-VL-7B-Instruct",
+      "vocab.json"
+    ],
+    "tokenizer/chat_template.jinja": [
+      "Hy-Nomas-Diffusers",
+      "tokenizer/chat_template.jinja"
+    ],
+    "tokenizer/tokenizer.json": [
+      "Hy-Nomas-Diffusers",
+      "tokenizer/tokenizer.json"
+    ],
+    "tokenizer/tokenizer_config.json": [
+      "Hy-Nomas-Diffusers",
+      "tokenizer/tokenizer_config.json"
+    ],
+    "vae/diffusion_pytorch_model-00001-of-00003.safetensors": [
+      "Hy-Nomas-Diffusers",
+      "decoder/diffusion_pytorch_model-00001-of-00003.safetensors"
+    ],
+    "vae/diffusion_pytorch_model-00002-of-00003.safetensors": [
+      "Hy-Nomas-Diffusers",
+      "decoder/diffusion_pytorch_model-00002-of-00003.safetensors"
+    ],
+    "vae/diffusion_pytorch_model-00003-of-00003.safetensors": [
+      "Hy-Nomas-Diffusers",
+      "decoder/diffusion_pytorch_model-00003-of-00003.safetensors"
+    ],
+    "vae/diffusion_pytorch_model.safetensors.index.json": [
+      "Hy-Nomas-Diffusers",
+      "decoder/diffusion_pytorch_model.safetensors.index.json"
+    ]
+  },
+  "shards": {
+    "diffusion_pytorch_model-00001-of-00004.safetensors": {
+      "payload_sha256": "b0ef13882c0d0ebdfb5d77984ea1fbceaae08cc58bd3bba7518a3cc39e6a54a0",
+      "source_header_sha256": "c88d92cb316347e5552c108180880cb56ea97678ce2731e0725ed07a31ec24d3",
+      "payload_bytes": 4991339520
+    },
+    "diffusion_pytorch_model-00002-of-00004.safetensors": {
+      "payload_sha256": "a4d6c3d0f7bdec5904ac22d178d73e03356185fb60f8f1813ad1419b44da16d4",
+      "source_header_sha256": "a8c6dfd9f2080751a47bd371069dd36afc0b0a6a802714e2789965dbae5e7f67",
+      "payload_bytes": 4968092672
+    },
+    "diffusion_pytorch_model-00003-of-00004.safetensors": {
+      "payload_sha256": "6d601f2dce6aa3ab7edfed2e8b39cecf02b39e16959eeeb32dc720cb40514a63",
+      "source_header_sha256": "032b835460f9402de056a4a53becace3138639e31ab6f9aa99488a78d238de26",
+      "payload_bytes": 4951306240
+    },
+    "diffusion_pytorch_model-00004-of-00004.safetensors": {
+      "payload_sha256": "88a10128e3875881ca01debcd55040a847fcf03bfa2966f33f8b34f115b896b7",
+      "source_header_sha256": "22b67af940ddb7f1e2f41fad9ba55814fc7fb8b232683adc7a72cb2eef81f83c",
+      "payload_bytes": 2196130752
+    }
+  },
+  "renamed_keys": 1088
+}
