@@ -1,0 +1,206 @@
+diff --git a/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/generation_graph.py b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/generation_graph.py
+new file mode 100644
+index 0000000..1cdc52b
+--- /dev/null
++++ b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/generation_graph.py
+@@ -0,0 +1,57 @@
++# SPDX-License-Identifier: Apache-2.0
++from contextvars import ContextVar
++
++import torch
++from torch import nn
++
++from sglang.multimodal_gen.runtime.breakable_cuda_graph.runner import BaseBreakableCudaGraphRunner
++from sglang.srt.model_executor.runner_backend_utils.breakable_cuda_graph import eager_on_graph
++
++
++generation_graph = ContextVar("sensenova_generation_graph", default=None)
++
++
++class _GenerationStack(nn.Module):
++    def __init__(self, model):
++        super().__init__()
++        self.model = model
++        self.cache = ContextVar("sensenova_generation_cache")
++
++    @eager_on_graph(output_factory=lambda self, q, k, v, index, scale: torch.empty_like(q.transpose(1, 2), memory_format=torch.contiguous_format))
++    def attend(self, q, k, v, index, scale):
++        from .modeling_qwen3 import _flash_or_sdpa
++
++        layer = self.cache.get().layers[index]
++        q, k, v = (tensor.transpose(1, 2).contiguous() for tensor in (q, k, v))
++        end = layer.flash_prefix_len + k.shape[1]
++        layer.flash_k_cache[:, layer.flash_prefix_len:end].copy_(k)
++        layer.flash_v_cache[:, layer.flash_prefix_len:end].copy_(v)
++        return _flash_or_sdpa(
++            q, layer.flash_k_cache[:, :end], layer.flash_v_cache[:, :end],
++            dropout_p=0.0, softmax_scale=scale, causal=False, attention_mask=None,
++            actual_seq_lengths_kv=layer.flash_actual_seq_lengths_kv,
++            kv_padding_size=layer.flash_kv_padding_size, input_layout="BSND",
++        )
++
++    def forward(self, hidden_states, indexes):
++        for layer in self.model.layers[:self.model.config.num_hidden_layers]:
++            hidden_states = layer.forward_gen(
++                hidden_states, None, False, True, indexes=indexes, attention_mask=None,
++                use_cache=True, update_cache=False, graph_attention=self.attend,
++            )
++        return hidden_states
++
++
++class GenerationGraph(BaseBreakableCudaGraphRunner):
++    def __init__(self, model):
++        super().__init__(_GenerationStack(model), next(model.parameters()).device)
++
++    def predict(self, hidden_states, indexes, cache, warmup):
++        inputs = dict(hidden_states=hidden_states, indexes=indexes)
++        token = self.transformer.cache.set(cache)
++        try:
++            if warmup:
++                self.capture(**inputs)
++            return self(**inputs)
++        finally:
++            self.transformer.cache.reset(token)
+diff --git a/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_qwen3.py b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_qwen3.py
+index 7abc330..8890f47 100644
+--- a/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_qwen3.py
++++ b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_qwen3.py
+@@ -26,6 +26,7 @@ from transformers.utils.deprecation import deprecate_kwarg
+ 
+ from sglang.srt.layers.layernorm import RMSNorm
+ 
++from .generation_graph import generation_graph
+ from .transformers_compat import (
+     causal_mask_kwargs,
+     model_input_compat,
+@@ -935,6 +936,10 @@ class Qwen3Attention(nn.Module):
+         )
+         key_states = torch.cat([key_states_t, key_states_h, key_states_w], dim=-1)
+ 
++        if (attend := kwargs.get("graph_attention")) is not None:
++            output = attend(query_states, key_states, value_states, self.layer_idx, self.scaling)
++            return self.o_proj_mot_gen(output.reshape(*input_shape, -1).contiguous()), None
++
+         update_cache = kwargs.get("update_cache", True)
+ 
+         # ------------------------------------------------------------------
+@@ -1427,20 +1432,34 @@ class Qwen3Model(Qwen3PreTrainedModel):
+ 
+         hidden_states = inputs_embeds
+ 
+-        for decoder_layer in self.layers[: self.config.num_hidden_layers]:
+-            hidden_states = decoder_layer(
+-                hidden_states,
+-                image_gen_indicators=image_gen_indicators,
+-                exist_non_image_gen_tokens=exist_non_image_gen_tokens,
+-                exist_image_gen_tokens=exist_image_gen_tokens,
+-                indexes=indexes,
+-                attention_mask=causal_mask_mapping[decoder_layer.attention_type],
+-                position_ids=position_ids,
+-                past_key_values=past_key_values,
+-                use_cache=use_cache,
+-                cache_position=cache_position,
+-                **kwargs,
+-            )
++        active = generation_graph.get()
++        if (
++            active is not None
++            and not exist_non_image_gen_tokens and exist_image_gen_tokens
++            and kwargs.get("update_cache") is False
++            and causal_mask_mapping == {"full_attention": None}
++            and past_key_values is not None
++            and all(getattr(layer, "flash_cache_layout", None) == "BSND"
++                    and layer.flash_total_len == layer.flash_prefix_len + hidden_states.shape[1]
++                    for layer in past_key_values.layers)
++        ):
++            runner, warmup = active
++            hidden_states = runner.predict(hidden_states, indexes, past_key_values, warmup)
++        else:
++            for decoder_layer in self.layers[: self.config.num_hidden_layers]:
++                hidden_states = decoder_layer(
++                    hidden_states,
++                    image_gen_indicators=image_gen_indicators,
++                    exist_non_image_gen_tokens=exist_non_image_gen_tokens,
++                    exist_image_gen_tokens=exist_image_gen_tokens,
++                    indexes=indexes,
++                    attention_mask=causal_mask_mapping[decoder_layer.attention_type],
++                    position_ids=position_ids,
++                    past_key_values=past_key_values,
++                    use_cache=use_cache,
++                    cache_position=cache_position,
++                    **kwargs,
++                )
+         if not exist_image_gen_tokens:
+             hidden_states = self.norm(hidden_states)
+         elif not exist_non_image_gen_tokens:
+diff --git a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/sensenova_u1/stages/generation.py b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/sensenova_u1/stages/generation.py
+index d1a8c03..71666f2 100644
+--- a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/sensenova_u1/stages/generation.py
++++ b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/sensenova_u1/stages/generation.py
+@@ -64,7 +64,6 @@ class SenseNovaU1GenerationStage(PipelineStage):
+         return RoleType.DENOISER
+ 
+     def forward(self, batch: Req, server_args: ServerArgs) -> OutputBatch:
+-        del server_args
+         options = SenseNovaU1GenerationOptions.from_batch(batch)
+         if int(batch.num_outputs_per_prompt) != 1:
+             raise ValueError(
+@@ -103,21 +102,43 @@ class SenseNovaU1GenerationStage(PipelineStage):
+             )
+         seed = seeds[0] if batch_size == 1 else seeds
+ 
+-        out = self.model.t2i_generate(
+-            self.tokenizer,
+-            batch.prompt,
+-            image_size=(int(batch.width), int(batch.height)),
+-            cfg_scale=float(batch.guidance_scale),
+-            cfg_norm=options.cfg_norm,
+-            timestep_shift=options.timestep_shift,
+-            enable_timestep_shift=options.enable_timestep_shift,
+-            cfg_interval=options.cfg_interval,
+-            num_steps=int(batch.num_inference_steps),
+-            batch_size=batch_size,
+-            t_eps=options.t_eps,
+-            think_mode=options.think_mode,
+-            seed=seed,
+-        )
++        from sglang.multimodal_gen import envs
++        from sglang.multimodal_gen.runtime.models.sensenova_u1.neo_unify.generation_graph import GenerationGraph, generation_graph
++
++        graph = None
++        if (
++            server_args.enable_breakable_cuda_graph and server_args.warmup_mode == "server"
++            and server_args.num_gpus == 1 and not server_args.enable_torch_compile
++            and not server_args.lora_path and not options.think_mode and batch_size == 1
++            and not (batch.sampling_params.enable_cache_dit or envs.SGLANG_CACHE_DIT_ENABLED)
++            and batch.sampling_params.quality == "lossless"
++            and server_args.explicit_residency_mode("transformer") == "resident"
++        ):
++            model = self.model.language_model.model
++            param = next(model.parameters())
++            if type(model).__name__ == "Qwen3Model" and param.is_cuda and param.dtype == torch.bfloat16 and torch.version.hip is None:
++                graph = getattr(self, "_generation_graph", None)
++                if graph is None and batch.is_warmup:
++                    graph = self._generation_graph = GenerationGraph(model)
++        token = generation_graph.set((graph, batch.is_warmup) if graph is not None else None)
++        try:
++            out = self.model.t2i_generate(
++                self.tokenizer,
++                batch.prompt,
++                image_size=(int(batch.width), int(batch.height)),
++                cfg_scale=float(batch.guidance_scale),
++                cfg_norm=options.cfg_norm,
++                timestep_shift=options.timestep_shift,
++                enable_timestep_shift=options.enable_timestep_shift,
++                cfg_interval=options.cfg_interval,
++                num_steps=int(batch.num_inference_steps),
++                batch_size=batch_size,
++                t_eps=options.t_eps,
++                think_mode=options.think_mode,
++                seed=seed,
++            )
++        finally:
++            generation_graph.reset(token)
+         think_text = None
+         if options.think_mode:
+             images, think_text = out
