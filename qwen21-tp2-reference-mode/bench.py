@@ -1,4 +1,4 @@
-"""Compare native Qwen-Image-2.1 Turbo reference-image edits on two tensor-parallel ranks."""
+"""Compare native Qwen-Image-2.1 Turbo reference-image edits on one GPU or two tensor-parallel ranks."""
 
 import argparse
 import base64
@@ -86,8 +86,9 @@ def measure(checkout, visit, args, workload):
     gpu_uuids = json.loads(
         subprocess.check_output([sys.executable, "-c", probe], env=env, text=True)
     )
-    if len(set(gpu_uuids)) != 2:
-        raise ValueError(f"Expected two distinct physical GPUs, got {gpu_uuids}")
+    requested = len(args.devices.split(","))
+    if len(gpu_uuids) != requested or len(set(gpu_uuids)) != requested:
+        raise ValueError(f"Expected {requested} distinct physical GPUs, got {gpu_uuids}")
     (visit / "launch.json").write_text(
         json.dumps({"source": source, "gpu_uuids": gpu_uuids, "command": cmd}, indent=2)
     )
@@ -109,7 +110,7 @@ def measure(checkout, visit, args, workload):
                         if not (
                             info["id"] == workload["model"]
                             and info["pipeline_class"] == "QwenImage21Pipeline"
-                            and info["num_gpus"] == 2
+                            and info["num_gpus"] == requested
                         ):
                             raise RuntimeError(
                                 f"Unexpected serving configuration: {info}"
@@ -194,18 +195,18 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for field in ("main", "head", "model", "output"):
         p.add_argument("--" + field, type=Path, required=True)
-    p.add_argument("--devices", default="0,1", help="Two local CUDA ordinals for TP2.")
+    p.add_argument("--devices", default="0,1", help="One ordinal for single-GPU or two for TP2.")
     p.add_argument("--reference", type=Path, required=True)
     p.add_argument("--port", type=int, default=32150)
     p.add_argument("--cpu-set", default="0-31,86-117")
     args = p.parse_args()
     devices = args.devices.split(",")
     if (
-        len(devices) != 2
+        len(devices) not in (1, 2)
         or len(set(devices)) != len(devices)
         or not all(d.isdecimal() for d in devices)
     ):
-        p.error("--devices must name two different CUDA ordinals")
+        p.error("--devices must name one or two different CUDA ordinals")
     case = json.loads(Path(__file__).with_name("workload.json").read_text())
     tags = "aa1 aa2 aa3 a1 b1 b2 a2 a3 b3 b4 a4".split()
     visits = {}
