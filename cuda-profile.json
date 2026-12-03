@@ -1,0 +1,1703 @@
+{
+  "primary": {
+    "A": {
+      "request_id": "1213ab9e-d4fc-463f-b097-d2ca384a5d31",
+      "model_sha": "019002c47bfcf1422c42f8c029be8595e2f9e535",
+      "physical_gpu": "NVIDIA B200, device 0",
+      "rank": 0,
+      "trace": "1213ab9e-d4fc-463f-b097-d2ca384a5d31-rank-0.trace.json.gz",
+      "trace_sha256": "9da3227a47ca8bad677ebdc0418259afdae8286406b29a9c164f7f4d4d1b4242",
+      "returned_video_sha256": "5adc1c9177511bd4882cbf09789aa11d5e2674d00389f4b6d73d209f4b6a846d",
+      "shape": [
+        1280,
+        704,
+        49
+      ],
+      "steps": 60,
+      "scope": "Complete official request-level profile_all_stages trace, no injected module hooks or markers; include all served stages.",
+      "raw_gpu_kernels": 289932,
+      "custom_marker_kernels": 0,
+      "cuda_graph_launch_count": 0,
+      "cuda_graph_launches": [],
+      "attention_cpu_dispatch": {
+        "aten::scaled_dot_product_attention": 1852,
+        "aten::_scaled_dot_product_efficient_attention": 1252,
+        "aten::cudnn_convolution": 4207,
+        "aten::_scaled_dot_product_cudnn_attention": 600,
+        "aten::_cudnn_attention_forward": 600
+      },
+      "host_launch_api": {
+        "cuda_driver / cuLaunchKernel": {
+          "calls": 6001,
+          "host_us": 137641.42999999985
+        },
+        "cuda_driver / cuLaunchKernelEx": {
+          "calls": 25933,
+          "host_us": 839509.818999997
+        },
+        "cuda_runtime / cudaLaunchKernel": {
+          "calls": 256798,
+          "host_us": 12907272.317999827
+        },
+        "cuda_runtime / cudaLaunchKernelExC": {
+          "calls": 1200,
+          "host_us": 112956.99000000005
+        }
+      },
+      "gpu_memcpy": {
+        "Memcpy HtoD (Pinned -> Device)": {
+          "events": 4,
+          "bytes": 12896,
+          "gpu_us": 4.640000000000001
+        },
+        "Memcpy DtoH (Device -> Pinned)": {
+          "events": 16,
+          "bytes": 27,
+          "gpu_us": 54.369
+        },
+        "Memcpy DtoH (Device -> Pageable)": {
+          "events": 5,
+          "bytes": 276,
+          "gpu_us": 20.288
+        },
+        "Memcpy HtoD (Pageable -> Device)": {
+          "events": 9,
+          "bytes": 5410178,
+          "gpu_us": 317.984
+        },
+        "Memcpy DtoD (Device -> Device)": {
+          "events": 155,
+          "bytes": 215976785,
+          "gpu_us": 278.94000000000005
+        }
+      },
+      "gpu_graph_kernel_counts": {},
+      "attention_gpu_graph_nodes": [],
+      "cuda_attention_kernels": {
+        "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)": {
+          "calls": 1200,
+          "sum_gpu_us": 457947.8260000003
+        },
+        "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0": {
+          "calls": 600,
+          "sum_gpu_us": 330311.2970000004
+        },
+        "fmha_cutlassF_bf16_aligned_32x128_gmem_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 65536, true, true>::Params)": {
+          "calls": 52,
+          "sum_gpu_us": 1424.3509999999994
+        }
+      },
+      "other_cudnn_kernels": {
+        "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)": {
+          "calls": 5886,
+          "sum_gpu_us": 496584.4849999978
+        },
+        "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)": {
+          "calls": 4146,
+          "sum_gpu_us": 368016.3260000013
+        },
+        "void tensorTransformGeneric<__nv_bfloat16, __nv_bfloat16, float, true, false, false, (cudnnKernelDataType_t)0>(cudnnTensorTransformStruct, tensorTransformParams, int, unsigned long, __nv_bfloat16 const*, __nv_bfloat16*, float, float)": {
+          "calls": 6,
+          "sum_gpu_us": 2072.096
+        }
+      },
+      "stage_spans_us": {
+        "STAGE InputValidationStage": [
+          [
+            5432108763264.577,
+            22772.017
+          ]
+        ],
+        "STAGE prompt_encoding_stage": [
+          [
+            5432108786119.094,
+            53577.039
+          ]
+        ],
+        "STAGE sana_wm_before_denoising": [
+          [
+            5432108839762.761,
+            66134.951
+          ]
+        ],
+        "STAGE SanaWMDenoisingStage": [
+          [
+            5432108905957.926,
+            18615341.329
+          ]
+        ],
+        "STAGE decoding_stage": [
+          [
+            5432127521380.976,
+            187966.888
+          ]
+        ]
+      }
+    },
+    "F": {
+      "request_id": "50594b23-8fb5-4c2b-83db-32ce5d2f7a5a",
+      "model_sha": "a1cd64d48a6f05005daf6cb330f2dffb29caad15",
+      "physical_gpu": "NVIDIA B200, device 0",
+      "rank": 0,
+      "trace": "50594b23-8fb5-4c2b-83db-32ce5d2f7a5a-rank-0.trace.json.gz",
+      "trace_sha256": "4424bfc20870df28dd2493c519b3ae9ac316f5eb3e3884e348d116c5cf45b2f1",
+      "returned_video_sha256": "5adc1c9177511bd4882cbf09789aa11d5e2674d00389f4b6d73d209f4b6a846d",
+      "shape": [
+        1280,
+        704,
+        49
+      ],
+      "steps": 60,
+      "scope": "Complete official request-level profile_all_stages trace, no injected module hooks or markers; include all served stages.",
+      "raw_gpu_kernels": 294905,
+      "custom_marker_kernels": 0,
+      "cuda_graph_launch_count": 60,
+      "cuda_graph_launches": [
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432227724741.957,
+          "duration_us": 4990.137,
+          "correlation": 97965
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432228032544.9,
+          "duration_us": 4535.112,
+          "correlation": 98414
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432228037777.39,
+          "duration_us": 4052.101,
+          "correlation": 98776
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432228042491.578,
+          "duration_us": 4007.923,
+          "correlation": 99138
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432228047149.035,
+          "duration_us": 293951.405,
+          "correlation": 99500
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432228342192.553,
+          "duration_us": 301340.698,
+          "correlation": 99862
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432228644290.03,
+          "duration_us": 300967.718,
+          "correlation": 100224
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432228945982.922,
+          "duration_us": 300891.895,
+          "correlation": 100586
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432229247606.36,
+          "duration_us": 301706.429,
+          "correlation": 100948
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432229550430.069,
+          "duration_us": 300738.259,
+          "correlation": 101310
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432229851929.105,
+          "duration_us": 300998.199,
+          "correlation": 101672
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432230153681.515,
+          "duration_us": 301523.991,
+          "correlation": 102034
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432230455957.546,
+          "duration_us": 301885.279,
+          "correlation": 102396
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432230759227.487,
+          "duration_us": 300599.364,
+          "correlation": 102758
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432231060592.426,
+          "duration_us": 301726.073,
+          "correlation": 103120
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432231363088.893,
+          "duration_us": 301215.301,
+          "correlation": 103482
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432231665074.506,
+          "duration_us": 301868.446,
+          "correlation": 103844
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432231968497.992,
+          "duration_us": 300500.057,
+          "correlation": 104206
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432232269759.562,
+          "duration_us": 301440.975,
+          "correlation": 104568
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432232571954.631,
+          "duration_us": 301631.999,
+          "correlation": 104930
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432232874371.984,
+          "duration_us": 301936.184,
+          "correlation": 105292
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432233178015.594,
+          "duration_us": 300625.993,
+          "correlation": 105654
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432233479428.52,
+          "duration_us": 301373.032,
+          "correlation": 106016
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432233781614.942,
+          "duration_us": 301196.38,
+          "correlation": 106378
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432234083586.498,
+          "duration_us": 302125.287,
+          "correlation": 106740
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432234387438.368,
+          "duration_us": 300627.419,
+          "correlation": 107102
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432234688845.509,
+          "duration_us": 300985.93,
+          "correlation": 107464
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432234990602.629,
+          "duration_us": 301760.328,
+          "correlation": 107826
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432235293136.242,
+          "duration_us": 302567.605,
+          "correlation": 108188
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432235597091.495,
+          "duration_us": 299511.982,
+          "correlation": 108550
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432235897397.012,
+          "duration_us": 301722.753,
+          "correlation": 108912
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432236199892.867,
+          "duration_us": 301444.238,
+          "correlation": 109274
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432236502116.256,
+          "duration_us": 303011.454,
+          "correlation": 109636
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432236806542.755,
+          "duration_us": 300010.115,
+          "correlation": 109998
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432237107386.288,
+          "duration_us": 301151.579,
+          "correlation": 110360
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432237409322.45,
+          "duration_us": 301776.61,
+          "correlation": 110722
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432237711851.218,
+          "duration_us": 302924.792,
+          "correlation": 111084
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432238016125.454,
+          "duration_us": 299421.706,
+          "correlation": 111446
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432238316324.468,
+          "duration_us": 301415.478,
+          "correlation": 111808
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432238618496.985,
+          "duration_us": 301756.094,
+          "correlation": 112170
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432238921013.152,
+          "duration_us": 301601.109,
+          "correlation": 112532
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432239223372.892,
+          "duration_us": 301602.711,
+          "correlation": 112894
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432239526957.863,
+          "duration_us": 300160.438,
+          "correlation": 113256
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432239827882.087,
+          "duration_us": 301470.32,
+          "correlation": 113618
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432240130102.82,
+          "duration_us": 301490.097,
+          "correlation": 113980
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432240432362.665,
+          "duration_us": 301845.105,
+          "correlation": 114342
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432240735922.296,
+          "duration_us": 300880.605,
+          "correlation": 114704
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432241037583.059,
+          "duration_us": 301291.704,
+          "correlation": 115066
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432241339645.574,
+          "duration_us": 301189.2,
+          "correlation": 115428
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432241641593.097,
+          "duration_us": 301789.431,
+          "correlation": 115790
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432241944918.341,
+          "duration_us": 301052.973,
+          "correlation": 116152
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432242246743.749,
+          "duration_us": 301459.111,
+          "correlation": 116514
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432242548957.735,
+          "duration_us": 301583.909,
+          "correlation": 116876
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432242851318.315,
+          "duration_us": 301752.319,
+          "correlation": 117238
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432243154347.501,
+          "duration_us": 300796.753,
+          "correlation": 117600
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432243455929.23,
+          "duration_us": 301387.184,
+          "correlation": 117962
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432243758088.46,
+          "duration_us": 301591.439,
+          "correlation": 118324
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432244060435.558,
+          "duration_us": 301979.994,
+          "correlation": 118686
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432244363589.131,
+          "duration_us": 301161.633,
+          "correlation": 119048
+        },
+        {
+          "name": "cudaGraphLaunch",
+          "ts_us": 5432244665530.316,
+          "duration_us": 300927.163,
+          "correlation": 119410
+        }
+      ],
+      "attention_cpu_dispatch": {
+        "aten::scaled_dot_product_attention": 52,
+        "aten::_scaled_dot_product_efficient_attention": 52,
+        "aten::cudnn_convolution": 547
+      },
+      "host_launch_api": {
+        "cuda_driver / cuLaunchKernel": {
+          "calls": 1,
+          "host_us": 4.468
+        },
+        "cuda_driver / cuLaunchKernelEx": {
+          "calls": 913,
+          "host_us": 10888.380999999994
+        },
+        "cuda_runtime / cudaGraphLaunch": {
+          "calls": 60,
+          "host_us": 16884929.517999995
+        },
+        "cuda_runtime / cudaLaunchKernel": {
+          "calls": 13191,
+          "host_us": 137681.2939999999
+        }
+      },
+      "gpu_memcpy": {
+        "Memcpy HtoD (Pinned -> Device)": {
+          "events": 4,
+          "bytes": 12896,
+          "gpu_us": 4.0
+        },
+        "Memcpy DtoH (Device -> Pinned)": {
+          "events": 16,
+          "bytes": 27,
+          "gpu_us": 52.70400000000001
+        },
+        "Memcpy DtoH (Device -> Pageable)": {
+          "events": 5,
+          "bytes": 276,
+          "gpu_us": 19.776
+        },
+        "Memcpy HtoD (Pageable -> Device)": {
+          "events": 9,
+          "bytes": 5410178,
+          "gpu_us": 460.03200000000004
+        },
+        "Memcpy DtoD (Device -> Device)": {
+          "events": 515,
+          "bytes": 4095893585,
+          "gpu_us": 2106.3989999999976
+        }
+      },
+      "gpu_graph_kernel_counts": {
+        "2": 280800
+      },
+      "attention_gpu_graph_nodes": [
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589934844,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22905.658000000007
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589935086,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22923.394
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589935328,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22918.438000000002
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589935391,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 32944.125
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589935477,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 32756.609999999997
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589935529,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22904.418999999994
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589935771,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22914.145
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589936013,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22931.618000000002
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589936255,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22915.231
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589936318,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 33025.213
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589936404,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 32793.217
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589936456,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22905.669000000005
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589936698,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22912.930000000004
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589936940,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22920.128999999997
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589937182,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22918.751
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589937245,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 33140.062999999995
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589937331,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 32820.286
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589937383,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22907.235000000008
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589937625,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22917.698999999986
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589937867,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22910.855000000003
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589938109,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22912.444000000003
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589938172,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 33178.626
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589938258,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 32839.45400000001
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589938310,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22908.192000000006
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589938552,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22912.187999999995
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589938794,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22900.965999999997
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589939036,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22901.632999999998
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589939099,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 33071.073
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589939185,
+          "kernel": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+          "calls": 60,
+          "summed_us": 33117.409
+        },
+        {
+          "cuda_graph_id": 2,
+          "cuda_graph_node_id": 8589939237,
+          "kernel": "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)",
+          "calls": 60,
+          "summed_us": 22896.157999999996
+        }
+      ],
+      "cuda_attention_kernels": {
+        "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)": {
+          "calls": 1200,
+          "sum_gpu_us": 458237.7519999997
+        },
+        "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0": {
+          "calls": 600,
+          "sum_gpu_us": 329686.07599999994
+        },
+        "fmha_cutlassF_bf16_aligned_32x128_gmem_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 65536, true, true>::Params)": {
+          "calls": 52,
+          "sum_gpu_us": 1424.3869999999995
+        }
+      },
+      "other_cudnn_kernels": {
+        "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)": {
+          "calls": 5886,
+          "sum_gpu_us": 495481.9879999995
+        },
+        "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)": {
+          "calls": 4146,
+          "sum_gpu_us": 368005.6960000006
+        },
+        "void tensorTransformGeneric<__nv_bfloat16, __nv_bfloat16, float, true, false, false, (cudnnKernelDataType_t)0>(cudnnTensorTransformStruct, tensorTransformParams, int, unsigned long, __nv_bfloat16 const*, __nv_bfloat16*, float, float)": {
+          "calls": 6,
+          "sum_gpu_us": 2072.798
+        }
+      },
+      "stage_spans_us": {
+        "STAGE InputValidationStage": [
+          [
+            5432227575399.477,
+            22779.353
+          ]
+        ],
+        "STAGE prompt_encoding_stage": [
+          [
+            5432227598256.481,
+            55043.305
+          ]
+        ],
+        "STAGE sana_wm_before_denoising": [
+          [
+            5432227653365.597,
+            68795.98
+          ]
+        ],
+        "STAGE SanaWMDenoisingStage": [
+          [
+            5432227722220.792,
+            18149717.751
+          ]
+        ],
+        "STAGE decoding_stage": [
+          [
+            5432245872033.15,
+            188841.785
+          ]
+        ]
+      }
+    }
+  },
+  "supplemental_branch_labels": {
+    "A": {
+      "supplemental_diagnostic": true,
+      "scope": "Real returned video, rank 0, markers added around actual LocalAttention calls on the main and camera softmax branches; exclude from latency or absolute-kernel-cost comparisons.",
+      "job": "13986ea0-bf5e-430b-98d7-6b540f341195",
+      "source_sha": "019002c47bfcf1422c42f8c029be8595e2f9e535",
+      "gpu_graph_launch_count": 0,
+      "calls_per_role": {
+        "main": 10,
+        "camera": 10
+      },
+      "layer_metadata": [
+        {
+          "branch": "main",
+          "capturing": false,
+          "backend": "dynamic_cudnn_sdpa",
+          "q": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "k": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "dtype": "torch.bfloat16",
+          "rank": 0
+        },
+        {
+          "branch": "camera",
+          "capturing": false,
+          "backend": "dynamic_cudnn_sdpa",
+          "q": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "k": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "dtype": "torch.bfloat16",
+          "rank": 0
+        }
+      ],
+      "evidence": [
+        {
+          "branch": "main",
+          "enter_ts_us": 5432450647601.399,
+          "leave_ts_us": 5432450648155.383,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.776,
+              "ts_us": 5432450647605.367,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432450651996.407,
+          "leave_ts_us": 5432450652548.694,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 546.176,
+              "ts_us": 5432450652000.374,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432450709442.638,
+          "leave_ts_us": 5432450709997.998,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 548.512,
+              "ts_us": 5432450709446.606,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432450713827.438,
+          "leave_ts_us": 5432450714378.893,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 545.888,
+              "ts_us": 5432450713831.373,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432450771305.701,
+          "leave_ts_us": 5432450771864.42,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 551.104,
+              "ts_us": 5432450771309.669,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432450775704.996,
+          "leave_ts_us": 5432450776257.06,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 546.784,
+              "ts_us": 5432450775708.772,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432450833173.596,
+          "leave_ts_us": 5432450833732.732,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 554.016,
+              "ts_us": 5432450833177.532,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432450837568.603,
+          "leave_ts_us": 5432450838122.011,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.488,
+              "ts_us": 5432450837572.539,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432450895050.963,
+          "leave_ts_us": 5432450895604.979,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 548.832,
+              "ts_us": 5432450895054.931,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432450899441.874,
+          "leave_ts_us": 5432450899998.322,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 550.592,
+              "ts_us": 5432450899445.842,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432450957601.002,
+          "leave_ts_us": 5432450958156.297,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 549.985,
+              "ts_us": 5432450957604.937,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432450961992.073,
+          "leave_ts_us": 5432450962542.985,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 545.472,
+              "ts_us": 5432450961995.849,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432451019452.448,
+          "leave_ts_us": 5432451020007.617,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 549.12,
+              "ts_us": 5432451019456.417,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432451023843.392,
+          "leave_ts_us": 5432451024394.784,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 545.216,
+              "ts_us": 5432451023847.328,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432451081305.271,
+          "leave_ts_us": 5432451081862.199,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 550.592,
+              "ts_us": 5432451081309.239,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432451085702.423,
+          "leave_ts_us": 5432451086253.43,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 545.408,
+              "ts_us": 5432451085706.294,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432451143179.31,
+          "leave_ts_us": 5432451143736.526,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 550.24,
+              "ts_us": 5432451143183.246,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432451147580.461,
+          "leave_ts_us": 5432451148136.174,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 549.407,
+              "ts_us": 5432451147584.398,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432451205081.509,
+          "leave_ts_us": 5432451205636.133,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 548.32,
+              "ts_us": 5432451205085.221,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432451209478.34,
+          "leave_ts_us": 5432451210035.524,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 551.712,
+              "ts_us": 5432451209482.276,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        }
+      ]
+    },
+    "F": {
+      "supplemental_diagnostic": true,
+      "scope": "Real returned video, rank 0, markers added around actual LocalAttention calls on the main and camera softmax branches; exclude from latency or absolute-kernel-cost comparisons.",
+      "job": "49801e1e-9801-4c4b-a503-69582c48c930",
+      "source_sha": "a1cd64d48a6f05005daf6cb330f2dffb29caad15",
+      "gpu_graph_launch_count": 2,
+      "calls_per_role": {
+        "main": 10,
+        "camera": 10
+      },
+      "layer_metadata": [
+        {
+          "branch": "main",
+          "capturing": false,
+          "backend": "dynamic_cudnn_sdpa",
+          "q": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "k": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "dtype": "torch.bfloat16",
+          "rank": 0
+        },
+        {
+          "branch": "camera",
+          "capturing": false,
+          "backend": "dynamic_cudnn_sdpa",
+          "q": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "k": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "dtype": "torch.bfloat16",
+          "rank": 0
+        },
+        {
+          "branch": "main",
+          "capturing": true,
+          "backend": "dynamic_cudnn_sdpa",
+          "q": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "k": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "dtype": "torch.bfloat16",
+          "rank": 0
+        },
+        {
+          "branch": "camera",
+          "capturing": true,
+          "backend": "dynamic_cudnn_sdpa",
+          "q": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "k": [
+            2,
+            6160,
+            20,
+            112
+          ],
+          "dtype": "torch.bfloat16",
+          "rank": 0
+        }
+      ],
+      "evidence": [
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522574860.287,
+          "leave_ts_us": 5432522575408.031,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 546.272,
+              "ts_us": 5432522574861.631,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432522579074.334,
+          "leave_ts_us": 5432522579620.094,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 543.872,
+              "ts_us": 5432522579075.806,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522635109.612,
+          "leave_ts_us": 5432522635658.732,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.455,
+              "ts_us": 5432522635111.084,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432522639323.242,
+          "leave_ts_us": 5432522639869.994,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 545.024,
+              "ts_us": 5432522639324.586,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522695355.928,
+          "leave_ts_us": 5432522695907.704,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 550.112,
+              "ts_us": 5432522695357.432,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432522699569.879,
+          "leave_ts_us": 5432522700117.815,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 546.016,
+              "ts_us": 5432522699571.383,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522755621.157,
+          "leave_ts_us": 5432522756172.453,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 549.856,
+              "ts_us": 5432522755622.501,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432522759839.716,
+          "leave_ts_us": 5432522760387.46,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 545.952,
+              "ts_us": 5432522759841.06,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522815880.786,
+          "leave_ts_us": 5432522816429.81,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.488,
+              "ts_us": 5432522815882.162,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432522820098.545,
+          "leave_ts_us": 5432522820649.104,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 548.703,
+              "ts_us": 5432522820100.081,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522876869.535,
+          "leave_ts_us": 5432522877418.175,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.104,
+              "ts_us": 5432522876870.911,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432522881082.653,
+          "leave_ts_us": 5432522881627.069,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 542.464,
+              "ts_us": 5432522881084.157,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522937077.515,
+          "leave_ts_us": 5432522937626.667,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.488,
+              "ts_us": 5432522937079.019,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432522941289.994,
+          "leave_ts_us": 5432522941834.986,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 543.264,
+              "ts_us": 5432522941291.338,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432522997287.768,
+          "leave_ts_us": 5432522997838.808,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 549.184,
+              "ts_us": 5432522997289.24,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432523001507.095,
+          "leave_ts_us": 5432523002055.191,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 546.176,
+              "ts_us": 5432523001508.599,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432523057538.981,
+          "leave_ts_us": 5432523058091.685,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 550.944,
+              "ts_us": 5432523057540.549,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432523061758.819,
+          "leave_ts_us": 5432523062305.155,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 544.543,
+              "ts_us": 5432523061760.196,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "main",
+          "enter_ts_us": 5432523117781.426,
+          "leave_ts_us": 5432523118330.449,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.488,
+              "ts_us": 5432523117782.77,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        },
+        {
+          "branch": "camera",
+          "enter_ts_us": 5432523121995.632,
+          "leave_ts_us": 5432523122545.264,
+          "stream": 7,
+          "activities": [
+            {
+              "name": "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0",
+              "duration_us": 547.84,
+              "ts_us": 5432523121996.976,
+              "stream": 7
+            }
+          ],
+          "inner_kernel_count": 1
+        }
+      ]
+    }
+  },
+  "whole_request_gpu_kernel_count_delta": 4973,
+  "dtod_by_size_changes": {
+    "4800": {
+      "main": 0,
+      "head": 60,
+      "delta": 60,
+      "main_gpu_us": 0,
+      "head_gpu_us": 105.572
+    },
+    "394240": {
+      "main": 0,
+      "head": 60,
+      "delta": 60,
+      "main_gpu_us": 0,
+      "head_gpu_us": 126.97200000000002
+    },
+    "2764800": {
+      "main": 0,
+      "head": 60,
+      "delta": 60,
+      "main_gpu_us": 0,
+      "head_gpu_us": 160.47799999999998
+    },
+    "3153920": {
+      "main": 0,
+      "head": 120,
+      "delta": 120,
+      "main_gpu_us": 0,
+      "head_gpu_us": 263.10700000000026
+    },
+    "55193600": {
+      "main": 0,
+      "head": 60,
+      "delta": 60,
+      "main_gpu_us": 0,
+      "head_gpu_us": 1172.9259999999995
+    }
+  },
+  "kernel_count_changes": [
+    {
+      "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+      "main": 3300,
+      "head": 5100,
+      "delta": 1800
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})",
+      "main": 8111,
+      "head": 9071,
+      "delta": 960
+    },
+    {
+      "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy_alignedK_contig<at::native::(anonymous namespace)::OpaqueType<4u>, unsigned int, 3, 128, 1, 16>(at::native::(anonymous namespace)::OpaqueType<4u>*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<4u>, unsigned int, 128, 1>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+      "main": 0,
+      "head": 900,
+      "delta": 900
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+      "main": 1200,
+      "head": 2100,
+      "delta": 900
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#12}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1})",
+      "main": 25740,
+      "head": 25858,
+      "delta": 118
+    },
+    {
+      "name": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#4}::operator()() const::{lambda(long)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#4}::operator()() const::{lambda(long)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+      "main": 10,
+      "head": 70,
+      "delta": 60
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#4}::operator()() const::{lambda(long)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#4}::operator()() const::{lambda(long)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#4}::operator()() const::{lambda(long)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#4}::operator()() const::{lambda(long)#1} const&)::{lambda(int)#1})",
+      "main": 60,
+      "head": 0,
+      "delta": -60
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::FillFunctor<c10::BFloat16> >(at::TensorIteratorBase&, at::native::FillFunctor<c10::BFloat16> const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::FillFunctor<c10::BFloat16> >(at::TensorIteratorBase&, at::native::FillFunctor<c10::BFloat16> const&)::{lambda(int)#1})",
+      "main": 4,
+      "head": 63,
+      "delta": 59
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<8, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#9}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>, false>(int, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#9}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>)",
+      "main": 62,
+      "head": 121,
+      "delta": 59
+    },
+    {
+      "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespace)::OpaqueType<16u>, unsigned int, 4, 64, 64>(at::native::(anonymous namespace)::OpaqueType<16u>*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<16u>, unsigned int, 64, 64>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+      "main": 1,
+      "head": 60,
+      "delta": 59
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<8, at::native::FillFunctor<c10::BFloat16>, std::array<char*, 1ul>, false>(int, at::native::FillFunctor<c10::BFloat16>, std::array<char*, 1ul>)",
+      "main": 4961,
+      "head": 5020,
+      "delta": 59
+    },
+    {
+      "name": "void gemv2N_kernel<long, long, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, float, 128, 1, 2, 2, 11, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float>)",
+      "main": 1,
+      "head": 60,
+      "delta": 59
+    }
+  ],
+  "scope": "All recorded GPU kernel activities throughout one served 60-step video per arm. Host API values retain concrete CUDA Runtime/Driver category and exact API name. GPU kernel totals count executions, including graph nodes. Count deltas are observational; no source-level operation is inferred from a shared generic kernel name."
+}
