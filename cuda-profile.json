@@ -1,0 +1,256 @@
+{
+  "steps-A": {
+    "arm": "A",
+    "phase": "steps",
+    "verified": true,
+    "events": {
+      "depthwise": {
+        "count": 40,
+        "cuda_us": 56528.551,
+        "median_us": 1413.1999999999998
+      },
+      "glu": {
+        "count": 40,
+        "cuda_us": 3233.857,
+        "median_us": 80.832
+      }
+    },
+    "unassigned_matching_names": {},
+    "graph_launches": {},
+    "total_device_us": 603720.1670000035,
+    "trace_sha256": "c5590897064fc9cf0349a765c446d3fed51031c9c4b70652f594d2cf4a15cb98",
+    "attribution": "Python spatial GLU parent stack joined via actual CUDA launch correlation",
+    "matrix_multiplication": {
+      "attribution": "Single CUPTI correlation matched to a launch with the External id of an aten matrix-multiplication CPU operator. Auxiliary kernels of a matching operator retain their actual symbol.",
+      "recorded_named_calls": {
+        "aten::addmm": 332,
+        "aten::mm": 40,
+        "aten::bmm": 200
+      },
+      "cuda_kernels": [
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_bias_TNT",
+          "launches": 200,
+          "cuda_us": 20424.48299999999
+        },
+        {
+          "operator": "aten::bmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2::Params)",
+          "launches": 80,
+          "cuda_us": 15653.315999999993
+        },
+        {
+          "operator": "aten::mm",
+          "symbol": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT",
+          "launches": 40,
+          "cuda_us": 8631.618000000002
+        },
+        {
+          "operator": "aten::bmm",
+          "symbol": "nvjet_sm100_tst_176x128_64x8_1x2_2cta_h_bz_TTN",
+          "launches": 80,
+          "cuda_us": 6461.830999999998
+        },
+        {
+          "operator": "aten::bmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2::Params)",
+          "launches": 40,
+          "cuda_us": 5600.161
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2>(cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2::Params)",
+          "launches": 40,
+          "cuda_us": 1299.36
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_128x160_64x8_2x1_2cta_v_bz_bias_TNT",
+          "launches": 40,
+          "cuda_us": 465.6610000000001
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2::Params)",
+          "launches": 40,
+          "cuda_us": 300.06800000000004
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "void cublasLt::splitKreduce_kernel<32, 16, int, __nv_bfloat16, __nv_bfloat16, float, __nv_bfloat16, false, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, true, true, false, false>(cublasLt::cublasSplitKParams<float>, __nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16*, __nv_bfloat16*, float const*, float const*, __nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16*, void*, long, float*, int*, float*, float*, float const*, float const*, float const*, float const*, float const*)",
+          "launches": 40,
+          "cuda_us": 110.69000000000001
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_128x80_64x8_1x2_h_bz_bias_TNT",
+          "launches": 4,
+          "cuda_us": 41.663000000000004
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_192x8_64x8_1x2_h_bz_bias_TNT",
+          "launches": 2,
+          "cuda_us": 31.072
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_64x176_64x11_2x1_2cta_v_bz_bias_TNT",
+          "launches": 2,
+          "cuda_us": 19.008
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_64x8_64x16_4x2_h_bz_bias_TNT",
+          "launches": 4,
+          "cuda_us": 18.656
+        }
+      ]
+    }
+  },
+  "steps-F": {
+    "arm": "F",
+    "phase": "steps",
+    "verified": true,
+    "events": {
+      "fused": {
+        "count": 40,
+        "cuda_us": 28445.147,
+        "median_us": 711.104
+      }
+    },
+    "unassigned_matching_names": {},
+    "graph_launches": {},
+    "total_device_us": 572176.3150000024,
+    "trace_sha256": "c4a96e3737d39322d40ef6ce35257e3e7c1947c4128b3d16c396165e8eb08cac",
+    "attribution": "Python spatial GLU parent stack joined via actual CUDA launch correlation",
+    "matrix_multiplication": {
+      "attribution": "Single CUPTI correlation matched to a launch with the External id of an aten matrix-multiplication CPU operator. Auxiliary kernels of a matching operator retain their actual symbol.",
+      "recorded_named_calls": {
+        "aten::addmm": 332,
+        "aten::mm": 40,
+        "aten::bmm": 200
+      },
+      "cuda_kernels": [
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_bias_TNT",
+          "launches": 200,
+          "cuda_us": 20431.362000000005
+        },
+        {
+          "operator": "aten::bmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2::Params)",
+          "launches": 80,
+          "cuda_us": 15654.655999999997
+        },
+        {
+          "operator": "aten::mm",
+          "symbol": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT",
+          "launches": 40,
+          "cuda_us": 8615.005000000001
+        },
+        {
+          "operator": "aten::bmm",
+          "symbol": "nvjet_sm100_tst_176x128_64x8_1x2_2cta_h_bz_TTN",
+          "launches": 80,
+          "cuda_us": 6464.001000000001
+        },
+        {
+          "operator": "aten::bmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2::Params)",
+          "launches": 40,
+          "cuda_us": 5600.5740000000005
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2>(cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2::Params)",
+          "launches": 40,
+          "cuda_us": 1301.5670000000002
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_128x160_64x8_2x1_2cta_v_bz_bias_TNT",
+          "launches": 40,
+          "cuda_us": 464.772
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2::Params)",
+          "launches": 40,
+          "cuda_us": 298.8190000000001
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "void cublasLt::splitKreduce_kernel<32, 16, int, __nv_bfloat16, __nv_bfloat16, float, __nv_bfloat16, false, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, true, true, false, false>(cublasLt::cublasSplitKParams<float>, __nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16*, __nv_bfloat16*, float const*, float const*, __nv_bfloat16 const*, __nv_bfloat16 const*, __nv_bfloat16*, void*, long, float*, int*, float*, float*, float const*, float const*, float const*, float const*, float const*)",
+          "launches": 40,
+          "cuda_us": 108.93100000000001
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_128x80_64x8_1x2_h_bz_bias_TNT",
+          "launches": 4,
+          "cuda_us": 43.04
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_192x8_64x8_1x2_h_bz_bias_TNT",
+          "launches": 2,
+          "cuda_us": 30.976
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_64x176_64x11_2x1_2cta_v_bz_bias_TNT",
+          "launches": 2,
+          "cuda_us": 18.816
+        },
+        {
+          "operator": "aten::addmm",
+          "symbol": "nvjet_sm100_tst_64x8_64x16_4x2_h_bz_bias_TNT",
+          "launches": 4,
+          "cuda_us": 17.951999999999998
+        }
+      ]
+    }
+  },
+  "whole-A": {
+    "arm": "A",
+    "phase": "whole",
+    "verified": true,
+    "events": {
+      "depthwise": {
+        "count": 1200,
+        "cuda_us": 1695872.783,
+        "median_us": 1413.216
+      },
+      "glu": {
+        "count": 1200,
+        "cuda_us": 97010.80099999999,
+        "median_us": 80.864
+      }
+    },
+    "unassigned_matching_names": {},
+    "graph_launches": {},
+    "total_device_us": 18377402.819999274,
+    "trace_sha256": "45fd31b845653e5bc472f0e27996f4b012fe5e06e7875affb250a68169f113dd",
+    "attribution": "whole-request kernel names; unrelated VAE kernels may share the native names"
+  },
+  "whole-F": {
+    "arm": "F",
+    "phase": "whole",
+    "verified": true,
+    "events": {
+      "fused": {
+        "count": 1200,
+        "cuda_us": 853290.324,
+        "median_us": 711.04
+      }
+    },
+    "unassigned_matching_names": {},
+    "graph_launches": {},
+    "total_device_us": 17430810.70999915,
+    "trace_sha256": "94c557a12772b2faa9cbc7397a63fadc1eb426ca1bf75cc012b542570bda8a7e",
+    "attribution": "whole-request kernel names; unrelated VAE kernels may share the native names"
+  }
+}
