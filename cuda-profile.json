@@ -1,0 +1,1386 @@
+{
+  "A/two-profiled-steps": {
+    "summary": {
+      "sha": "019002c47bfcf1422c42f8c029be8595e2f9e535",
+      "request_id": "ff41f39b-50a5-42b6-abf8-208144f8013b",
+      "trace_sha256": "fb089db25a9842bc92ba672f71eece90e5ba18fb5b554717ca1b78ff4f20ed3b",
+      "trace_name": "ff41f39b-50a5-42b6-abf8-208144f8013b-rank-0.trace.json.gz",
+      "source_path": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py",
+      "source_line": 114,
+      "python_forward_calls": 182,
+      "total_profile_gpu_kernels": 9238,
+      "cpu_ops": {
+        "aten::to": 728,
+        "aten::_to_copy": 546,
+        "aten::empty_strided": 546,
+        "aten::copy_": 546,
+        "aten::pow": 182,
+        "aten::result_type": 182,
+        "aten::mean": 182,
+        "aten::add": 182,
+        "aten::rsqrt": 182,
+        "aten::mul": 364,
+        "aten::type_as": 182
+      },
+      "direct_gpu_by_cpu_op": {
+        "aten::copy_": {
+          "calls": 546,
+          "gpu_us": 15810.702999999996,
+          "kernels": {
+            "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)": [
+              254,
+              6018.513000000002
+            ],
+            "void at::native::vectorized_elementwise_kernel<8, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)": [
+              182,
+              3345.206999999997
+            ],
+            "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})": [
+              110,
+              6446.9829999999965
+            ]
+          }
+        },
+        "aten::pow": {
+          "calls": 182,
+          "gpu_us": 4875.542999999996,
+          "kernels": {
+            "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>)": [
+              182,
+              4875.542999999996
+            ]
+          }
+        },
+        "aten::mean": {
+          "calls": 182,
+          "gpu_us": 4641.646000000001,
+          "kernels": {
+            "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4>)": [
+              182,
+              4641.646000000001
+            ]
+          }
+        },
+        "aten::add": {
+          "calls": 182,
+          "gpu_us": 340.63899999999956,
+          "kernels": {
+            "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>, false>(int, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>)": [
+              182,
+              340.63899999999956
+            ]
+          }
+        },
+        "aten::rsqrt": {
+          "calls": 182,
+          "gpu_us": 315.0650000000001,
+          "kernels": {
+            "void at::native::vectorized_elementwise_kernel<4, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)": [
+              182,
+              315.0650000000001
+            ]
+          }
+        },
+        "aten::mul": {
+          "calls": 364,
+          "gpu_us": 21667.931999999983,
+          "kernels": {
+            "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})": [
+              364,
+              21667.931999999983
+            ]
+          }
+        }
+      },
+      "rms_kernel_launches": 1638,
+      "rms_summed_gpu_us": 47651.52799999998,
+      "expected_fused": false,
+      "observed_fused_gpu_launches": 0,
+      "scope": "CUDA kernel External id matched to the CPU operator issued inside the pinned _RMSNorm.forward span on the same CPU thread. Durations are summed kernel activity, not E2E time."
+    },
+    "callsite_breakdown": {
+      "source_sha": "019002c47bfcf1422c42f8c029be8595e2f9e535",
+      "http_id": "ff41f39b-50a5-42b6-abf8-208144f8013b",
+      "trace": "ff41f39b-50a5-42b6-abf8-208144f8013b-rank-0.trace.json.gz",
+      "trace_sha256": "fb089db25a9842bc92ba672f71eece90e5ba18fb5b554717ca1b78ff4f20ed3b",
+      "rank": 0,
+      "events": "nn.Module _RMSNorm instances and CallFrom lines resolved against the serving commit; CPU operators inside the same-thread module span; device kernels joined by External id.",
+      "complete_sites": 9,
+      "forward_calls": 182,
+      "sites": {
+        "SanaWMTransformer3DModel.forward/attention_y_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm.py:606",
+          "statement": "y = self.attention_y_norm(y)",
+          "forward_calls": 2,
+          "cpu_ops": {
+            "aten::to": 8,
+            "aten::_to_copy": 6,
+            "aten::empty_strided": 6,
+            "aten::copy_": 6,
+            "aten::pow": 2,
+            "aten::result_type": 2,
+            "aten::mean": 2,
+            "aten::add": 2,
+            "aten::rsqrt": 2,
+            "aten::mul": 4,
+            "aten::type_as": 2
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 6,
+              "summed_us": 24.864
+            },
+            "aten::pow": {
+              "calls": 2,
+              "summed_us": 4.832
+            },
+            "aten::mean": {
+              "calls": 2,
+              "summed_us": 17.472
+            },
+            "aten::add": {
+              "calls": 2,
+              "summed_us": 3.6799999999999997
+            },
+            "aten::rsqrt": {
+              "calls": 2,
+              "summed_us": 3.776
+            },
+            "aten::mul": {
+              "calls": 4,
+              "summed_us": 19.296
+            }
+          },
+          "fused_kernels": {}
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch/q_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2643",
+          "statement": "q = self.q_norm_cam(q.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 30,
+          "cpu_ops": {
+            "aten::to": 120,
+            "aten::_to_copy": 90,
+            "aten::empty_strided": 90,
+            "aten::copy_": 90,
+            "aten::pow": 30,
+            "aten::result_type": 30,
+            "aten::mean": 30,
+            "aten::add": 30,
+            "aten::rsqrt": 30,
+            "aten::mul": 60,
+            "aten::type_as": 30
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 90,
+              "summed_us": 3415.983999999999
+            },
+            "aten::pow": {
+              "calls": 30,
+              "summed_us": 1024.9260000000002
+            },
+            "aten::mean": {
+              "calls": 30,
+              "summed_us": 923.3569999999999
+            },
+            "aten::add": {
+              "calls": 30,
+              "summed_us": 54.589999999999996
+            },
+            "aten::rsqrt": {
+              "calls": 30,
+              "summed_us": 51.80600000000001
+            },
+            "aten::mul": {
+              "calls": 60,
+              "summed_us": 4555.019999999998
+            }
+          },
+          "fused_kernels": {}
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch/k_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2644",
+          "statement": "k = self.k_norm_cam(k.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 30,
+          "cpu_ops": {
+            "aten::to": 120,
+            "aten::_to_copy": 90,
+            "aten::empty_strided": 90,
+            "aten::copy_": 90,
+            "aten::pow": 30,
+            "aten::result_type": 30,
+            "aten::mean": 30,
+            "aten::add": 30,
+            "aten::rsqrt": 30,
+            "aten::mul": 60,
+            "aten::type_as": 30
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 90,
+              "summed_us": 3082.010999999999
+            },
+            "aten::pow": {
+              "calls": 30,
+              "summed_us": 1025.212
+            },
+            "aten::mean": {
+              "calls": 30,
+              "summed_us": 917.4359999999999
+            },
+            "aten::add": {
+              "calls": 30,
+              "summed_us": 55.84
+            },
+            "aten::rsqrt": {
+              "calls": 30,
+              "summed_us": 50.20600000000001
+            },
+            "aten::mul": {
+              "calls": 60,
+              "summed_us": 4555.562999999999
+            }
+          },
+          "fused_kernels": {}
+        },
+        "MultiHeadCrossAttention.forward/q_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:3204",
+          "statement": "q = self.q_norm(q).view(B, N, self.num_heads, self.head_dim)",
+          "forward_calls": 40,
+          "cpu_ops": {
+            "aten::to": 160,
+            "aten::_to_copy": 120,
+            "aten::empty_strided": 120,
+            "aten::copy_": 120,
+            "aten::pow": 40,
+            "aten::result_type": 40,
+            "aten::mean": 40,
+            "aten::add": 40,
+            "aten::rsqrt": 40,
+            "aten::mul": 80,
+            "aten::type_as": 40
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 120,
+              "summed_us": 4048.468000000001
+            },
+            "aten::pow": {
+              "calls": 40,
+              "summed_us": 1362.558
+            },
+            "aten::mean": {
+              "calls": 40,
+              "summed_us": 1215.997
+            },
+            "aten::add": {
+              "calls": 40,
+              "summed_us": 73.857
+            },
+            "aten::rsqrt": {
+              "calls": 40,
+              "summed_us": 68.925
+            },
+            "aten::mul": {
+              "calls": 80,
+              "summed_us": 6079.269
+            }
+          },
+          "fused_kernels": {}
+        },
+        "MultiHeadCrossAttention.forward/k_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:3205",
+          "statement": "k = self.k_norm(k).view(B, -1, self.num_heads, self.head_dim)",
+          "forward_calls": 40,
+          "cpu_ops": {
+            "aten::to": 160,
+            "aten::_to_copy": 120,
+            "aten::empty_strided": 120,
+            "aten::copy_": 120,
+            "aten::pow": 40,
+            "aten::result_type": 40,
+            "aten::mean": 40,
+            "aten::add": 40,
+            "aten::rsqrt": 40,
+            "aten::mul": 80,
+            "aten::type_as": 40
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 120,
+              "summed_us": 591.6809999999998
+            },
+            "aten::pow": {
+              "calls": 40,
+              "summed_us": 98.37200000000001
+            },
+            "aten::mean": {
+              "calls": 40,
+              "summed_us": 343.70900000000006
+            },
+            "aten::add": {
+              "calls": 40,
+              "summed_us": 75.617
+            },
+            "aten::rsqrt": {
+              "calls": 40,
+              "summed_us": 72.958
+            },
+            "aten::mul": {
+              "calls": 80,
+              "summed_us": 381.75799999999964
+            }
+          },
+          "fused_kernels": {}
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._main_branch_softmax/q_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2575",
+          "statement": "q = self.q_norm(q.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 40,
+            "aten::_to_copy": 30,
+            "aten::empty_strided": 30,
+            "aten::copy_": 30,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "aten::mul": 20,
+            "aten::type_as": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 30,
+              "summed_us": 1160.281
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 340.254
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 305.63199999999995
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 19.776000000000003
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.832
+            },
+            "aten::mul": {
+              "calls": 20,
+              "summed_us": 1520.088
+            }
+          },
+          "fused_kernels": {}
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._main_branch_softmax/k_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2576",
+          "statement": "k = self.k_norm(k.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 40,
+            "aten::_to_copy": 30,
+            "aten::empty_strided": 30,
+            "aten::copy_": 30,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "aten::mul": 20,
+            "aten::type_as": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 30,
+              "summed_us": 1163.262
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 340.736
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 304.03200000000004
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 19.424
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.929
+            },
+            "aten::mul": {
+              "calls": 20,
+              "summed_us": 1518.8709999999999
+            }
+          },
+          "fused_kernels": {}
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch_softmax/q_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2730",
+          "statement": "q = self.q_norm_cam(q.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 40,
+            "aten::_to_copy": 30,
+            "aten::empty_strided": 30,
+            "aten::copy_": 30,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "aten::mul": 20,
+            "aten::type_as": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 30,
+              "summed_us": 1161.5639999999996
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 339.61499999999995
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 306.623
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 18.72
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.896
+            },
+            "aten::mul": {
+              "calls": 20,
+              "summed_us": 1519.094
+            }
+          },
+          "fused_kernels": {}
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch_softmax/k_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2731",
+          "statement": "k = self.k_norm_cam(k.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 40,
+            "aten::_to_copy": 30,
+            "aten::empty_strided": 30,
+            "aten::copy_": 30,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "aten::mul": 20,
+            "aten::type_as": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 30,
+              "summed_us": 1162.588
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 339.038
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 307.38800000000003
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 19.135
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.737
+            },
+            "aten::mul": {
+              "calls": 20,
+              "summed_us": 1518.9730000000004
+            }
+          },
+          "fused_kernels": {}
+        }
+      }
+    }
+  },
+  "F/two-profiled-steps": {
+    "summary": {
+      "sha": "8f70fa2205035a5d07a9d10117225cb56f4b2521",
+      "request_id": "2fa82407-ab74-41f5-8169-51aca5b60be3",
+      "trace_sha256": "15f3135964119744e28ddf64d71a8f15f075e2331feaec1e721577a098d395bc",
+      "trace_name": "2fa82407-ab74-41f5-8169-51aca5b60be3-rank-0.trace.json.gz",
+      "source_path": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py",
+      "source_line": 118,
+      "python_forward_calls": 182,
+      "total_profile_gpu_kernels": 8692,
+      "cpu_ops": {
+        "aten::to": 364,
+        "aten::_to_copy": 182,
+        "aten::empty_strided": 364,
+        "aten::copy_": 182,
+        "aten::pow": 182,
+        "aten::result_type": 182,
+        "aten::mean": 182,
+        "aten::add": 182,
+        "aten::rsqrt": 182,
+        "sglang::apply_rms_weight_bf16": 182,
+        "aten::empty_like": 182
+      },
+      "direct_gpu_by_cpu_op": {
+        "aten::copy_": {
+          "calls": 182,
+          "gpu_us": 11635.765999999998,
+          "kernels": {
+            "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)": [
+              72,
+              5205.353999999998
+            ],
+            "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1} const&)::{lambda(int)#1})": [
+              110,
+              6430.411999999999
+            ]
+          }
+        },
+        "aten::pow": {
+          "calls": 182,
+          "gpu_us": 4874.957999999997,
+          "kernels": {
+            "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>)": [
+              182,
+              4874.957999999997
+            ]
+          }
+        },
+        "aten::mean": {
+          "calls": 182,
+          "gpu_us": 4624.176999999998,
+          "kernels": {
+            "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4>)": [
+              182,
+              4624.176999999998
+            ]
+          }
+        },
+        "aten::add": {
+          "calls": 182,
+          "gpu_us": 338.0769999999997,
+          "kernels": {
+            "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>, false>(int, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>)": [
+              182,
+              338.0769999999997
+            ]
+          }
+        },
+        "aten::rsqrt": {
+          "calls": 182,
+          "gpu_us": 313.1190000000003,
+          "kernels": {
+            "void at::native::vectorized_elementwise_kernel<4, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, false>(int, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)": [
+              182,
+              313.1190000000003
+            ]
+          }
+        },
+        "sglang::apply_rms_weight_bf16": {
+          "calls": 182,
+          "gpu_us": 3367.5709999999976,
+          "kernels": {
+            "_normalize_kernel": [
+              182,
+              3367.5709999999976
+            ]
+          }
+        }
+      },
+      "rms_kernel_launches": 1092,
+      "rms_summed_gpu_us": 25153.66799999999,
+      "expected_fused": true,
+      "observed_fused_gpu_launches": 182,
+      "scope": "CUDA kernel External id matched to the CPU operator issued inside the pinned _RMSNorm.forward span on the same CPU thread. Durations are summed kernel activity, not E2E time."
+    },
+    "callsite_breakdown": {
+      "source_sha": "8f70fa2205035a5d07a9d10117225cb56f4b2521",
+      "http_id": "2fa82407-ab74-41f5-8169-51aca5b60be3",
+      "trace": "2fa82407-ab74-41f5-8169-51aca5b60be3-rank-0.trace.json.gz",
+      "trace_sha256": "15f3135964119744e28ddf64d71a8f15f075e2331feaec1e721577a098d395bc",
+      "rank": 0,
+      "events": "nn.Module _RMSNorm instances and CallFrom lines resolved against the serving commit; CPU operators inside the same-thread module span; device kernels joined by External id.",
+      "complete_sites": 9,
+      "forward_calls": 182,
+      "sites": {
+        "SanaWMTransformer3DModel.forward/attention_y_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm.py:606",
+          "statement": "y = self.attention_y_norm(y)",
+          "forward_calls": 2,
+          "cpu_ops": {
+            "aten::to": 4,
+            "aten::_to_copy": 2,
+            "aten::empty_strided": 4,
+            "aten::copy_": 2,
+            "aten::pow": 2,
+            "aten::result_type": 2,
+            "aten::mean": 2,
+            "aten::add": 2,
+            "aten::rsqrt": 2,
+            "sglang::apply_rms_weight_bf16": 2,
+            "aten::empty_like": 2
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 2,
+              "summed_us": 11.264
+            },
+            "aten::pow": {
+              "calls": 2,
+              "summed_us": 4.864
+            },
+            "aten::mean": {
+              "calls": 2,
+              "summed_us": 17.536
+            },
+            "aten::add": {
+              "calls": 2,
+              "summed_us": 3.7119999999999997
+            },
+            "aten::rsqrt": {
+              "calls": 2,
+              "summed_us": 3.7110000000000003
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 2,
+              "summed_us": 5.056
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 2
+          }
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch/q_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2670",
+          "statement": "q = self.q_norm_cam(q.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 30,
+          "cpu_ops": {
+            "aten::to": 60,
+            "aten::_to_copy": 30,
+            "aten::empty_strided": 60,
+            "aten::copy_": 30,
+            "aten::pow": 30,
+            "aten::result_type": 30,
+            "aten::mean": 30,
+            "aten::add": 30,
+            "aten::rsqrt": 30,
+            "sglang::apply_rms_weight_bf16": 30,
+            "aten::empty_like": 30
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 30,
+              "summed_us": 2583.8959999999997
+            },
+            "aten::pow": {
+              "calls": 30,
+              "summed_us": 1019.6780000000002
+            },
+            "aten::mean": {
+              "calls": 30,
+              "summed_us": 922.3989999999999
+            },
+            "aten::add": {
+              "calls": 30,
+              "summed_us": 56.127999999999986
+            },
+            "aten::rsqrt": {
+              "calls": 30,
+              "summed_us": 50.973
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 30,
+              "summed_us": 698.429
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 30
+          }
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch/k_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2671",
+          "statement": "k = self.k_norm_cam(k.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 30,
+          "cpu_ops": {
+            "aten::to": 60,
+            "aten::_to_copy": 30,
+            "aten::empty_strided": 60,
+            "aten::copy_": 30,
+            "aten::pow": 30,
+            "aten::result_type": 30,
+            "aten::mean": 30,
+            "aten::add": 30,
+            "aten::rsqrt": 30,
+            "sglang::apply_rms_weight_bf16": 30,
+            "aten::empty_like": 30
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 30,
+              "summed_us": 2240.471
+            },
+            "aten::pow": {
+              "calls": 30,
+              "summed_us": 1027.0069999999998
+            },
+            "aten::mean": {
+              "calls": 30,
+              "summed_us": 914.7149999999999
+            },
+            "aten::add": {
+              "calls": 30,
+              "summed_us": 54.398
+            },
+            "aten::rsqrt": {
+              "calls": 30,
+              "summed_us": 49.984
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 30,
+              "summed_us": 687.0699999999999
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 30
+          }
+        },
+        "MultiHeadCrossAttention.forward/q_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:3231",
+          "statement": "q = self.q_norm(q).view(B, N, self.num_heads, self.head_dim)",
+          "forward_calls": 40,
+          "cpu_ops": {
+            "aten::to": 80,
+            "aten::_to_copy": 40,
+            "aten::empty_strided": 80,
+            "aten::copy_": 40,
+            "aten::pow": 40,
+            "aten::result_type": 40,
+            "aten::mean": 40,
+            "aten::add": 40,
+            "aten::rsqrt": 40,
+            "sglang::apply_rms_weight_bf16": 40,
+            "aten::empty_like": 40
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 40,
+              "summed_us": 2953.619
+            },
+            "aten::pow": {
+              "calls": 40,
+              "summed_us": 1361.5290000000002
+            },
+            "aten::mean": {
+              "calls": 40,
+              "summed_us": 1213.341
+            },
+            "aten::add": {
+              "calls": 40,
+              "summed_us": 74.847
+            },
+            "aten::rsqrt": {
+              "calls": 40,
+              "summed_us": 67.36
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 40,
+              "summed_us": 942.973
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 40
+          }
+        },
+        "MultiHeadCrossAttention.forward/k_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:3232",
+          "statement": "k = self.k_norm(k).view(B, -1, self.num_heads, self.head_dim)",
+          "forward_calls": 40,
+          "cpu_ops": {
+            "aten::to": 80,
+            "aten::_to_copy": 40,
+            "aten::empty_strided": 80,
+            "aten::copy_": 40,
+            "aten::pow": 40,
+            "aten::result_type": 40,
+            "aten::mean": 40,
+            "aten::add": 40,
+            "aten::rsqrt": 40,
+            "sglang::apply_rms_weight_bf16": 40,
+            "aten::empty_like": 40
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 40,
+              "summed_us": 323.04200000000003
+            },
+            "aten::pow": {
+              "calls": 40,
+              "summed_us": 98.46300000000002
+            },
+            "aten::mean": {
+              "calls": 40,
+              "summed_us": 337.8239999999999
+            },
+            "aten::add": {
+              "calls": 40,
+              "summed_us": 73.66400000000002
+            },
+            "aten::rsqrt": {
+              "calls": 40,
+              "summed_us": 74.14600000000003
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 40,
+              "summed_us": 101.24500000000005
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 40
+          }
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._main_branch_softmax/q_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2602",
+          "statement": "q = self.q_norm(q.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 20,
+            "aten::_to_copy": 10,
+            "aten::empty_strided": 20,
+            "aten::copy_": 10,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "sglang::apply_rms_weight_bf16": 10,
+            "aten::empty_like": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 10,
+              "summed_us": 880.8280000000001
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 341.02099999999996
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 304.48
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 18.783
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.8
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 10,
+              "summed_us": 234.048
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 10
+          }
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._main_branch_softmax/k_norm": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2603",
+          "statement": "k = self.k_norm(k.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 20,
+            "aten::_to_copy": 10,
+            "aten::empty_strided": 20,
+            "aten::copy_": 10,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "sglang::apply_rms_weight_bf16": 10,
+            "aten::empty_like": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 10,
+              "summed_us": 878.5580000000001
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 341.02299999999997
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 302.399
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 18.976
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.544
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 10,
+              "summed_us": 233.63100000000003
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 10
+          }
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch_softmax/q_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2757",
+          "statement": "q = self.q_norm_cam(q.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 20,
+            "aten::_to_copy": 10,
+            "aten::empty_strided": 20,
+            "aten::copy_": 10,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "sglang::apply_rms_weight_bf16": 10,
+            "aten::empty_like": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 10,
+              "summed_us": 885.8199999999999
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 341.94899999999996
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 306.87699999999995
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 18.784
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.929000000000002
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 10,
+              "summed_us": 232.60700000000003
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 10
+          }
+        },
+        "BidirectionalGDNUCPESinglePathLiteLA._cam_branch_softmax/k_norm_cam": {
+          "source": "python/sglang/multimodal_gen/runtime/models/dits/sana_wm_components.py:2758",
+          "statement": "k = self.k_norm_cam(k.reshape(B, N, C)).reshape(B, N, self.heads, self.dim)",
+          "forward_calls": 10,
+          "cpu_ops": {
+            "aten::to": 20,
+            "aten::_to_copy": 10,
+            "aten::empty_strided": 20,
+            "aten::copy_": 10,
+            "aten::pow": 10,
+            "aten::result_type": 10,
+            "aten::mean": 10,
+            "aten::add": 10,
+            "aten::rsqrt": 10,
+            "sglang::apply_rms_weight_bf16": 10,
+            "aten::empty_like": 10
+          },
+          "gpu_ops": {
+            "aten::copy_": {
+              "calls": 10,
+              "summed_us": 878.2680000000001
+            },
+            "aten::pow": {
+              "calls": 10,
+              "summed_us": 339.424
+            },
+            "aten::mean": {
+              "calls": 10,
+              "summed_us": 304.606
+            },
+            "aten::add": {
+              "calls": 10,
+              "summed_us": 18.785000000000004
+            },
+            "aten::rsqrt": {
+              "calls": 10,
+              "summed_us": 16.672
+            },
+            "sglang::apply_rms_weight_bf16": {
+              "calls": 10,
+              "summed_us": 232.51199999999997
+            }
+          },
+          "fused_kernels": {
+            "_normalize_kernel": 10
+          }
+        }
+      }
+    }
+  },
+  "A/all-60-steps": {
+    "request_id": "f30135e9-c06c-4d30-9dcd-64523574f4a4",
+    "source_sha": "019002c47bfcf1422c42f8c029be8595e2f9e535",
+    "trace_sha256": "02b9aab30f7365c7f792dde9bdf697f963f200b2b6b063860a488ec2cd3e02fc",
+    "rank": 0,
+    "mp4_sha256": "5adc1c9177511bd4882cbf09789aa11d5e2674d00389f4b6d73d209f4b6a846d",
+    "kernels": 289932,
+    "fused_epilogue_total": 0,
+    "fused_names": {},
+    "host_cuda_launch_apis": {
+      "cuda_runtime/cudaLaunchKernel": 256798,
+      "cuda_driver/cuLaunchKernelEx": 25933,
+      "cuda_driver/cuLaunchKernel": 6001,
+      "cuda_runtime/cudaLaunchKernelExC": 1200
+    },
+    "graph_launches": {},
+    "observed_aten_dispatch": {
+      "aten::mm": 1564,
+      "aten::scaled_dot_product_attention": 1852,
+      "aten::_scaled_dot_product_efficient_attention": 1252,
+      "aten::_efficient_attention_forward": 1252,
+      "aten::bmm": 6005,
+      "aten::addmm": 9960,
+      "aten::_scaled_dot_product_cudnn_attention": 600,
+      "aten::_cudnn_attention_forward": 600
+    },
+    "selected_gemm_kernels": {
+      "nvjet_sm100_tst_128x64_64x10_2x2_2cta_h_bz_TNT": {
+        "calls": 26,
+        "gpu_us": 208.607
+      },
+      "nvjet_sm100_tst_64x64_64x16_2x2_2cta_h_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 319.90700000000004
+      },
+      "nvjet_sm100_tst_64x128_64x13_2x1_2cta_v_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 678.5909999999999
+      },
+      "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT": {
+        "calls": 1252,
+        "gpu_us": 258264.26500000025
+      },
+      "nvjet_sm100_tst_64x80_64x16_2x2_2cta_h_bz_TNT": {
+        "calls": 26,
+        "gpu_us": 171.133
+      },
+      "nvjet_sm100_tst_64x40_64x16_1x4_h_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 319.64700000000005
+      },
+      "nvjet_sm100_tst_64x80_64x16_2x1_2cta_v_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 614.1759999999999
+      },
+      "nvjet_sm100_tst_128x160_64x8_2x1_2cta_v_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 669.7589999999997
+      },
+      "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 1388,
+        "gpu_us": 291985.81699999963
+      },
+      "cutlass3x_sm100_tensorop_s256x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 12,
+        "gpu_us": 1377.7549999999999
+      },
+      "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k": {
+        "calls": 106,
+        "gpu_us": 4717.386999999999
+      },
+      "cutlass3x_sm100_tensorop_s128x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_128x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 78,
+        "gpu_us": 1948.1750000000002
+      },
+      "cutlass3x_sm100_tensorop_s128x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_128x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k": {
+        "calls": 25,
+        "gpu_us": 1340.506
+      },
+      "cutlass3x_sm100_tensorop_s64x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_64x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_1sm_relu_valpha": {
+        "calls": 71,
+        "gpu_us": 9319.362000000001
+      },
+      "cutlass3x_sm100_simt_sgemm_f32_f32_f32_f32_f32_32x32x16_1x1x1_3_ntn_align1_bias_f32_relu": {
+        "calls": 1,
+        "gpu_us": 3.199
+      },
+      "cutlass3x_sm100_simt_sgemm_f32_f32_f32_f32_f32_32x64x16_1x1x1_3_tnn_align1_bias_f32_relu": {
+        "calls": 1,
+        "gpu_us": 6.752
+      },
+      "nvjet_sm100_tst_128x384_64x3_1x2_h_bz_NNT": {
+        "calls": 61,
+        "gpu_us": 854.6199999999999
+      },
+      "nvjet_sm100_tst_64x8_64x16_4x2_h_bz_bias_TNT": {
+        "calls": 120,
+        "gpu_us": 541.3769999999998
+      },
+      "nvjet_sm100_tst_192x8_64x8_1x2_h_bz_bias_TNT": {
+        "calls": 60,
+        "gpu_us": 941.626
+      },
+      "nvjet_sm100_tst_128x80_64x8_1x2_h_bz_bias_TNT": {
+        "calls": 120,
+        "gpu_us": 1295.8719999999996
+      },
+      "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_tn_align1>(cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_tn_align1::Params)": {
+        "calls": 1,
+        "gpu_us": 3.424
+      },
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2>(cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2::Params)": {
+        "calls": 1200,
+        "gpu_us": 39043.438999999955
+      },
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2::Params)": {
+        "calls": 1200,
+        "gpu_us": 9012.381000000016
+      },
+      "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_bias_TNT": {
+        "calls": 6000,
+        "gpu_us": 610173.7280000019
+      },
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2::Params)": {
+        "calls": 1200,
+        "gpu_us": 168270.3229999999
+      },
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2::Params)": {
+        "calls": 2400,
+        "gpu_us": 470427.6089999965
+      },
+      "nvjet_sm100_tst_176x128_64x8_1x2_2cta_h_bz_TTN": {
+        "calls": 2400,
+        "gpu_us": 192944.0299999999
+      },
+      "nvjet_sm100_tst_128x160_64x8_2x1_2cta_v_bz_bias_TNT": {
+        "calls": 1200,
+        "gpu_us": 13940.079000000012
+      },
+      "cutlass3x_sm100_tensorop_s128x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_128x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 2400,
+        "gpu_us": 858528.967000001
+      },
+      "nvjet_sm100_tst_64x176_64x11_2x1_2cta_v_bz_bias_TNT": {
+        "calls": 60,
+        "gpu_us": 568.0630000000002
+      },
+      "cutlass3x_sm100_tensorop_s256x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k": {
+        "calls": 66,
+        "gpu_us": 12174.067000000003
+      }
+    },
+    "selected_attention_kernels": {
+      "fmha_cutlassF_bf16_aligned_32x128_gmem_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 65536, true, true>::Params)": {
+        "calls": 52,
+        "gpu_us": 1424.731
+      },
+      "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)": {
+        "calls": 1200,
+        "gpu_us": 457854.099
+      },
+      "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0": {
+        "calls": 600,
+        "gpu_us": 329775.45300000015
+      }
+    }
+  },
+  "F/all-60-steps": {
+    "request_id": "696eee8c-5a4a-4fac-8e19-d00c97443e2c",
+    "source_sha": "8f70fa2205035a5d07a9d10117225cb56f4b2521",
+    "trace_sha256": "aecb8166c5e4556d04a78ba81d2c1a4f6b2b9af926862de128ab06084c5d7b81",
+    "rank": 0,
+    "mp4_sha256": "5adc1c9177511bd4882cbf09789aa11d5e2674d00389f4b6d73d209f4b6a846d",
+    "kernels": 273552,
+    "fused_epilogue_total": 5460,
+    "fused_names": {
+      "_normalize_kernel": 5460
+    },
+    "host_cuda_launch_apis": {
+      "cuda_runtime/cudaLaunchKernel": 234958,
+      "cuda_driver/cuLaunchKernelEx": 31393,
+      "cuda_driver/cuLaunchKernel": 6001,
+      "cuda_runtime/cudaLaunchKernelExC": 1200
+    },
+    "graph_launches": {},
+    "observed_aten_dispatch": {
+      "aten::mm": 1564,
+      "aten::scaled_dot_product_attention": 1852,
+      "aten::_scaled_dot_product_efficient_attention": 1252,
+      "aten::_efficient_attention_forward": 1252,
+      "aten::bmm": 6005,
+      "aten::addmm": 9960,
+      "aten::_scaled_dot_product_cudnn_attention": 600,
+      "aten::_cudnn_attention_forward": 600
+    },
+    "selected_gemm_kernels": {
+      "nvjet_sm100_tst_128x64_64x10_2x2_2cta_h_bz_TNT": {
+        "calls": 26,
+        "gpu_us": 207.86999999999998
+      },
+      "nvjet_sm100_tst_64x64_64x16_2x2_2cta_h_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 319.2619999999999
+      },
+      "nvjet_sm100_tst_64x128_64x13_2x1_2cta_v_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 680.0279999999999
+      },
+      "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT": {
+        "calls": 1252,
+        "gpu_us": 258247.0729999999
+      },
+      "nvjet_sm100_tst_64x80_64x16_2x2_2cta_h_bz_TNT": {
+        "calls": 26,
+        "gpu_us": 171.58200000000002
+      },
+      "nvjet_sm100_tst_64x40_64x16_1x4_h_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 319.38800000000003
+      },
+      "nvjet_sm100_tst_64x80_64x16_2x1_2cta_v_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 609.4720000000001
+      },
+      "nvjet_sm100_tst_128x160_64x8_2x1_2cta_v_bz_TNT": {
+        "calls": 52,
+        "gpu_us": 668.5419999999999
+      },
+      "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 1388,
+        "gpu_us": 291989.7760000001
+      },
+      "cutlass3x_sm100_tensorop_s256x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 12,
+        "gpu_us": 1377.66
+      },
+      "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k": {
+        "calls": 106,
+        "gpu_us": 4715.981999999996
+      },
+      "cutlass3x_sm100_tensorop_s128x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_128x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 78,
+        "gpu_us": 1950.107
+      },
+      "cutlass3x_sm100_tensorop_s128x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_128x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k": {
+        "calls": 25,
+        "gpu_us": 1346.524
+      },
+      "cutlass3x_sm100_tensorop_s64x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_64x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_1sm_relu_valpha": {
+        "calls": 71,
+        "gpu_us": 9316.16
+      },
+      "cutlass3x_sm100_simt_sgemm_f32_f32_f32_f32_f32_32x32x16_1x1x1_3_ntn_align1_bias_f32_relu": {
+        "calls": 1,
+        "gpu_us": 3.04
+      },
+      "cutlass3x_sm100_simt_sgemm_f32_f32_f32_f32_f32_32x64x16_1x1x1_3_tnn_align1_bias_f32_relu": {
+        "calls": 1,
+        "gpu_us": 6.624
+      },
+      "nvjet_sm100_tst_128x384_64x3_1x2_h_bz_NNT": {
+        "calls": 61,
+        "gpu_us": 855.8710000000001
+      },
+      "nvjet_sm100_tst_64x8_64x16_4x2_h_bz_bias_TNT": {
+        "calls": 120,
+        "gpu_us": 539.553
+      },
+      "nvjet_sm100_tst_192x8_64x8_1x2_h_bz_bias_TNT": {
+        "calls": 60,
+        "gpu_us": 941.2769999999997
+      },
+      "nvjet_sm100_tst_128x80_64x8_1x2_h_bz_bias_TNT": {
+        "calls": 120,
+        "gpu_us": 1288.058
+      },
+      "void cutlass::Kernel2<cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_tn_align1>(cutlass_75_tensorop_bf16_s1688gemm_bf16_64x64_tn_align1::Params)": {
+        "calls": 1,
+        "gpu_us": 3.391
+      },
+      "void cutlass::Kernel2<cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2>(cutlass_80_tensorop_bf16_s16816gemm_bf16_64x64_64x4_tn_align2::Params)": {
+        "calls": 1200,
+        "gpu_us": 39038.263999999996
+      },
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_128x2_tn_align2::Params)": {
+        "calls": 1200,
+        "gpu_us": 9045.589000000018
+      },
+      "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_bias_TNT": {
+        "calls": 6000,
+        "gpu_us": 609605.7809999983
+      },
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_nn_align2::Params)": {
+        "calls": 1200,
+        "gpu_us": 168114.36299999995
+      },
+      "void cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2>(cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16_16x16_32x1_tn_align2::Params)": {
+        "calls": 2400,
+        "gpu_us": 470444.9129999985
+      },
+      "nvjet_sm100_tst_176x128_64x8_1x2_2cta_h_bz_TTN": {
+        "calls": 2400,
+        "gpu_us": 192882.68899999975
+      },
+      "nvjet_sm100_tst_128x160_64x8_2x1_2cta_v_bz_bias_TNT": {
+        "calls": 1200,
+        "gpu_us": 13836.838000000014
+      },
+      "cutlass3x_sm100_tensorop_s128x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_128x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha": {
+        "calls": 2400,
+        "gpu_us": 858421.2999999991
+      },
+      "nvjet_sm100_tst_64x176_64x11_2x1_2cta_v_bz_bias_TNT": {
+        "calls": 60,
+        "gpu_us": 568.002
+      },
+      "cutlass3x_sm100_tensorop_s256x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k": {
+        "calls": 66,
+        "gpu_us": 12177.493000000002
+      }
+    },
+    "selected_attention_kernels": {
+      "fmha_cutlassF_bf16_aligned_32x128_gmem_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 32, 128, 65536, true, true>::Params)": {
+        "calls": 52,
+        "gpu_us": 1423.9909999999995
+      },
+      "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)": {
+        "calls": 1200,
+        "gpu_us": 457495.594
+      },
+      "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0": {
+        "calls": 600,
+        "gpu_us": 329553.4240000002
+      }
+    }
+  }
+}
