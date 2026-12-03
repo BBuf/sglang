@@ -1,0 +1,75 @@
+{
+  "main": "019002c47bfcf1422c42f8c029be8595e2f9e535",
+  "head": "a1cd64d48a6f05005daf6cb330f2dffb29caad15",
+  "raw_trace_summaries": [
+    {
+      "graph_enabled": false,
+      "http_id": "5db0e797-d4f7-462d-8f13-6ab421369d3c",
+      "mp4_sha256": "51d2e8f412fdc7631817bfa1bb2f440386a358619ae2266298509605dddb32ef",
+      "trace_sha256": "cd52a5a4806be56320dc1cf68c516f5942ad59560d77467d09a01f05cca19985",
+      "gpu_kernels": 283992,
+      "host_launch_api": {
+        "cuda_driver / cuLaunchKernel": {
+          "calls": 6001,
+          "host_us": 20994.88400000005
+        },
+        "cuda_driver / cuLaunchKernelEx": {
+          "calls": 25933,
+          "host_us": 320805.27699999994
+        },
+        "cuda_runtime / cudaLaunchKernel": {
+          "calls": 251998,
+          "host_us": 5939915.491000059
+        },
+        "cuda_runtime / cudaLaunchKernelExC": {
+          "calls": 60,
+          "host_us": 250.80900000000008
+        }
+      },
+      "graph_launches": 0,
+      "attention_graph_calls_by_kernel": {},
+      "eager_cpu_dispatch": {
+        "aten::scaled_dot_product_attention": 1852,
+        "aten::_scaled_dot_product_efficient_attention": 1252,
+        "aten::cudnn_convolution": 4207,
+        "aten::_scaled_dot_product_cudnn_attention": 600,
+        "aten::_cudnn_attention_forward": 600
+      }
+    },
+    {
+      "graph_enabled": true,
+      "http_id": "ac262e40-3fc5-4925-b783-5cba41df30bc",
+      "mp4_sha256": "51d2e8f412fdc7631817bfa1bb2f440386a358619ae2266298509605dddb32ef",
+      "trace_sha256": "c6669eba6a367ce6a221d687de54593260336620a76e76ff933afd5768017c65",
+      "gpu_kernels": 288965,
+      "host_launch_api": {
+        "cuda_driver / cuLaunchKernel": {
+          "calls": 1,
+          "host_us": 4.566
+        },
+        "cuda_driver / cuLaunchKernelEx": {
+          "calls": 913,
+          "host_us": 5399.187999999999
+        },
+        "cuda_runtime / cudaGraphLaunch": {
+          "calls": 60,
+          "host_us": 9535325.939000001
+        },
+        "cuda_runtime / cudaLaunchKernel": {
+          "calls": 13191,
+          "host_us": 73891.38400000031
+        }
+      },
+      "graph_launches": 60,
+      "attention_graph_calls_by_kernel": {
+        "fmha_cutlassF_bf16_aligned_64x128_rf_sm80(PyTorchMemEffAttention::AttentionKernel<cutlass::bfloat16_t, cutlass::arch::Sm80, true, 64, 128, 128, true, true>::Params)": 1200,
+        "cudnn_generated_fort_native_sdpa_sm100_flash_fprop_f16_knob_1_128x128x128_4x1x1_cga1x1x1_kernel0_0": 600
+      },
+      "eager_cpu_dispatch": {
+        "aten::scaled_dot_product_attention": 52,
+        "aten::_scaled_dot_product_efficient_attention": 52,
+        "aten::cudnn_convolution": 547
+      }
+    }
+  ]
+}
