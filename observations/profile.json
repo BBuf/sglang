@@ -1,0 +1,45 @@
+{
+  "main": {
+    "source": "baseline.py",
+    "trace": "1796379577-rank-0.trace.json.gz",
+    "sources": {
+      "kandinsky6_sr_vae.py(265): forward": "_SpatialNorm3D",
+      "kandinsky6_sr_vae.py(358): forward": "_PXSUpsample"
+    },
+    "decode_host_span_ms": [
+      341.5643369140625
+    ],
+    "interpolation_gpu": {
+      "_SpatialNorm3D": {
+        "calls": 140,
+        "sum_ms": 21.975652
+      },
+      "_PXSUpsample": {
+        "calls": 120,
+        "sum_ms": 16.953588
+      }
+    }
+  },
+  "head": {
+    "source": "final.py",
+    "trace": "1796386567-rank-0.trace.json.gz",
+    "sources": {
+      "kandinsky6_sr_vae.py(258): _resize_decoder_condition": "_resize_decoder_condition",
+      "kandinsky6_sr_vae.py(282): forward": "_SpatialNorm3D",
+      "kandinsky6_sr_vae.py(359): forward": "_PXSUpsample"
+    },
+    "decode_host_span_ms": [
+      307.5000390625
+    ],
+    "interpolation_gpu": {
+      "_resize_decoder_condition": {
+        "calls": 20,
+        "sum_ms": 3.2411490000000005
+      },
+      "_PXSUpsample": {
+        "calls": 120,
+        "sum_ms": 16.955046999999993
+      }
+    }
+  }
+}
