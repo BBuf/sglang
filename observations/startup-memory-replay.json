@@ -1,0 +1,227 @@
+{
+  "costs": {
+    "clean": {
+      "ready_median_s": 28.5773371165,
+      "per_service_ready_s": [
+        28.579203665,
+        28.575470568,
+        29.072985514,
+        28.56955638
+      ],
+      "peak_mib": 20103.25,
+      "request_rps": 10.196625814197015,
+      "images_per_s": 13.59550108559602
+    },
+    "eager": {
+      "ready_median_s": 28.0680828995,
+      "per_service_ready_s": [
+        28.066502895,
+        28.065103685,
+        28.069662904,
+        28.071290363
+      ],
+      "peak_mib": 19759.25,
+      "request_rps": 9.166909273819751,
+      "images_per_s": 12.222545698426337
+    },
+    "b1": {
+      "ready_median_s": 28.0631627685,
+      "per_service_ready_s": [
+        28.062485402,
+        28.064998335,
+        28.063840135,
+        28.062302014
+      ],
+      "peak_mib": 19945.25,
+      "request_rps": 9.639144547699654,
+      "images_per_s": 12.852192730266205
+    },
+    "b2": {
+      "ready_median_s": 28.0709266255,
+      "per_service_ready_s": [
+        28.075033459,
+        28.063682932,
+        28.066819792,
+        29.065933047
+      ],
+      "peak_mib": 20097.25,
+      "request_rps": 9.161235987901517,
+      "images_per_s": 12.214981317202025
+    },
+    "high": {
+      "ready_median_s": 28.074671867,
+      "per_service_ready_s": [
+        27.563684141,
+        28.08185635,
+        28.566083692,
+        28.067487384
+      ],
+      "peak_mib": 19945.25,
+      "request_rps": 9.63167495898274,
+      "images_per_s": 12.842233278643654
+    }
+  },
+  "rank0_controls": {
+    "clean": {
+      "warmup": [
+        {
+          "batch": 1,
+          "quality": "lossless",
+          "resolution": [
+            512,
+            512
+          ],
+          "rank": 0,
+          "observed_capture_ms": 18.506196
+        },
+        {
+          "batch": 2,
+          "quality": "lossless",
+          "resolution": [
+            512,
+            512
+          ],
+          "rank": 0,
+          "observed_capture_ms": 20.075796
+        },
+        {
+          "batch": 1,
+          "quality": "high",
+          "resolution": [
+            512,
+            512
+          ],
+          "rank": 0,
+          "observed_capture_ms": 20.061588
+        }
+      ],
+      "observed_rank_decisions": {
+        "graph_replayed": 48,
+        "eager_fallback": 8
+      },
+      "by_case": {
+        "klein4b-512": {
+          "graph_replayed": 16
+        },
+        "klein4b-512-b2": {
+          "graph_replayed": 16
+        },
+        "klein4b-512-high": {
+          "graph_replayed": 16
+        },
+        "klein4b-1024": {
+          "eager_fallback": 8
+        }
+      },
+      "orphans": [],
+      "unexpected": []
+    },
+    "b2": {
+      "warmup": [
+        {
+          "batch": 2,
+          "quality": "lossless",
+          "resolution": [
+            512,
+            512
+          ],
+          "rank": 0,
+          "observed_capture_ms": 22.294605
+        }
+      ],
+      "observed_rank_decisions": {
+        "eager_fallback": 40,
+        "graph_replayed": 16
+      },
+      "by_case": {
+        "klein4b-512": {
+          "eager_fallback": 16
+        },
+        "klein4b-512-b2": {
+          "graph_replayed": 16
+        },
+        "klein4b-512-high": {
+          "eager_fallback": 16
+        },
+        "klein4b-1024": {
+          "eager_fallback": 8
+        }
+      },
+      "orphans": [],
+      "unexpected": []
+    },
+    "high": {
+      "warmup": [
+        {
+          "batch": 1,
+          "quality": "high",
+          "resolution": [
+            512,
+            512
+          ],
+          "rank": 0,
+          "observed_capture_ms": 17.942929
+        }
+      ],
+      "observed_rank_decisions": {
+        "eager_fallback": 40,
+        "graph_replayed": 16
+      },
+      "by_case": {
+        "klein4b-512": {
+          "eager_fallback": 16
+        },
+        "klein4b-512-b2": {
+          "eager_fallback": 16
+        },
+        "klein4b-512-high": {
+          "graph_replayed": 16
+        },
+        "klein4b-1024": {
+          "eager_fallback": 8
+        }
+      },
+      "orphans": [],
+      "unexpected": []
+    },
+    "b1": {
+      "warmup": [
+        {
+          "batch": 1,
+          "quality": "lossless",
+          "resolution": [
+            512,
+            512
+          ],
+          "rank": 0,
+          "observed_capture_ms": 18.316345
+        }
+      ],
+      "observed_rank_decisions": {
+        "graph_replayed": 16,
+        "eager_fallback": 40
+      },
+      "by_case": {
+        "klein4b-512": {
+          "graph_replayed": 16
+        },
+        "klein4b-512-b2": {
+          "eager_fallback": 16
+        },
+        "klein4b-512-high": {
+          "eager_fallback": 16
+        },
+        "klein4b-1024": {
+          "eager_fallback": 8
+        }
+      },
+      "orphans": [],
+      "unexpected": []
+    }
+  },
+  "fastest_real_stock": "high",
+  "ready_overhead_s": 0.5026652495000015,
+  "paired_median_cycle_saving_ms": 30.350747249999984,
+  "steady_cycles_to_amortize_external_readiness": 16.561873925525894,
+  "note": "Startup includes full fresh service loading and captures, independent timed visits. Per-graph capture figures are from a separate instrumented run. Use complete six-request cycles for the amortization estimate."
+}
