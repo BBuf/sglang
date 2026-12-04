@@ -1,0 +1,573 @@
+{
+  "main_sha": "3bf0295dc495862fadf1954e1dae5b6d81735c3c",
+  "head_sha": "930a2348f3ee6dd578ba243c3fb9844527ba0176",
+  "frames": {
+    "9": {
+      "main_rank_sha256": "9aeaaa3921adf17f8b7db634b69051e758dbea1aefdfe0d2980e289655adbbdd",
+      "head_rank_sha256": "2c126ca649ee4c27f49bd04c5432bf253129b6528ff18cef4657f6355511eb5a",
+      "main_host_sha256": "edb57e92e49413544bf9cb9978faeadcfb3e10a3660c83bbd5edcf53f70e084e",
+      "head_host_sha256": "ce435dfbf5a88b64d6e056eea2ab97d439a0b12e78994d8aaf207edfa985eaaf",
+      "main_http_id": "cad1c9cd-f0e5-49bc-9656-998574d9b026",
+      "head_http_id": "747f9689-16b0-454d-bdc8-d9a15383e726",
+      "returned_mp4_sha256": "165d38b37feaf895c69f67a2ea4caa5ccf4c42f11561a92df78938fe7a25a7dd",
+      "main": {
+        "representative_compute": {
+          "STAGE encode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 128,
+              "summed_gpu_ms": 2.0665189999999996
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 64,
+              "summed_gpu_ms": 0.5889270000000001
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha",
+              "count": 18,
+              "summed_gpu_ms": 0.870745
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s64x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_64x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_1sm_relu_valpha",
+              "count": 18,
+              "summed_gpu_ms": 1.070778
+            }
+          ],
+          "STAGE denoising_stage": [
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x256_64x6_2x2_2cta_h_bz_bias_TNT",
+              "count": 512,
+              "summed_gpu_ms": 11.773565000000005
+            },
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x8_64x12_4x1_v_bz_bias_TNT",
+              "count": 128,
+              "summed_gpu_ms": 0.6656329999999999
+            },
+            {
+              "operator": "FlashAttnVarlenFunc",
+              "gpu_kernel": "kernel_cutlass_kernel_sglangkernelsopsattentionflash_attncuteflash_fwd_sm100FlashAttentionForwardSm100_object_at__tensor0000o11101213_tensor0000o11101213_tensor0000o10111213_tensor0000o11_0",
+              "count": 128,
+              "summed_gpu_ms": 33.67106099999998
+            },
+            {
+              "operator": "aten::mm",
+              "gpu_kernel": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT",
+              "count": 128,
+              "summed_gpu_ms": 9.017619000000003
+            }
+          ],
+          "STAGE decode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 156,
+              "summed_gpu_ms": 16.617906
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 79,
+              "summed_gpu_ms": 6.113766000000001
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "nvjet_sm100_tst_256x256_64x4_2x1_2cta_v_bz_TNT",
+              "count": 36,
+              "summed_gpu_ms": 0.6435139999999999
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k",
+              "count": 24,
+              "summed_gpu_ms": 20.600314
+            }
+          ]
+        },
+        "python_calls": 60,
+        "stages": {
+          "STAGE encode_stage": {
+            "actual_gpu_launches": 200,
+            "sum_gpu_ms": 2.357968,
+            "finish_kernels": 0,
+            "finish_kernel_ms": 0,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                50,
+                0.692667
+              ],
+              "aten::linalg_vector_norm": [
+                25,
+                0.3092150000000001
+              ],
+              "aten::clamp_min": [
+                25,
+                0.04629999999999999
+              ],
+              "aten::div": [
+                25,
+                0.5541739999999998
+              ],
+              "aten::mul": [
+                50,
+                0.6080920000000001
+              ],
+              "aten::add": [
+                25,
+                0.14752000000000004
+              ]
+            }
+          },
+          "STAGE decode_stage": {
+            "actual_gpu_launches": 284,
+            "sum_gpu_ms": 36.831537999999995,
+            "finish_kernels": 0,
+            "finish_kernel_ms": 0,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                72,
+                12.205187999999998
+              ],
+              "aten::linalg_vector_norm": [
+                36,
+                2.433019
+              ],
+              "aten::clamp_min": [
+                35,
+                0.08854000000000001
+              ],
+              "aten::div": [
+                36,
+                9.884241999999997
+              ],
+              "aten::mul": [
+                70,
+                10.098608000000004
+              ],
+              "aten::add": [
+                35,
+                2.1219409999999996
+              ]
+            }
+          }
+        }
+      },
+      "head": {
+        "representative_compute": {
+          "STAGE encode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 128,
+              "summed_gpu_ms": 2.0630349999999997
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 64,
+              "summed_gpu_ms": 0.588989
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha",
+              "count": 18,
+              "summed_gpu_ms": 0.8732409999999998
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s64x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_64x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_1sm_relu_valpha",
+              "count": 18,
+              "summed_gpu_ms": 1.086489
+            }
+          ],
+          "STAGE denoising_stage": [
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x256_64x6_2x2_2cta_h_bz_bias_TNT",
+              "count": 512,
+              "summed_gpu_ms": 11.791813999999999
+            },
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x8_64x12_4x1_v_bz_bias_TNT",
+              "count": 128,
+              "summed_gpu_ms": 0.6705249999999995
+            },
+            {
+              "operator": "FlashAttnVarlenFunc",
+              "gpu_kernel": "kernel_cutlass_kernel_sglangkernelsopsattentionflash_attncuteflash_fwd_sm100FlashAttentionForwardSm100_object_at__tensor0000o11101213_tensor0000o11101213_tensor0000o10111213_tensor0000o11_0",
+              "count": 128,
+              "summed_gpu_ms": 33.616043
+            },
+            {
+              "operator": "aten::mm",
+              "gpu_kernel": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT",
+              "count": 128,
+              "summed_gpu_ms": 9.000844000000003
+            }
+          ],
+          "STAGE decode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 156,
+              "summed_gpu_ms": 16.61053099999999
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 79,
+              "summed_gpu_ms": 6.114019000000001
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "nvjet_sm100_tst_256x256_64x4_2x1_2cta_v_bz_TNT",
+              "count": 36,
+              "summed_gpu_ms": 0.63865
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k",
+              "count": 24,
+              "summed_gpu_ms": 20.593740999999998
+            }
+          ]
+        },
+        "python_calls": 60,
+        "stages": {
+          "STAGE encode_stage": {
+            "actual_gpu_launches": 75,
+            "sum_gpu_ms": 1.094963,
+            "finish_kernels": 25,
+            "finish_kernel_ms": 0.26831599999999994,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                25,
+                0.517146
+              ],
+              "aten::linalg_vector_norm": [
+                25,
+                0.309501
+              ],
+              "sglang::channel_rmsnorm_preserve_reduction": [
+                25,
+                0.26831599999999994
+              ]
+            }
+          },
+          "STAGE decode_stage": {
+            "actual_gpu_launches": 107,
+            "sum_gpu_ms": 15.656583,
+            "finish_kernels": 35,
+            "finish_kernel_ms": 3.965389,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                36,
+                9.260268
+              ],
+              "aten::linalg_vector_norm": [
+                36,
+                2.430926
+              ],
+              "sglang::channel_rmsnorm_preserve_reduction": [
+                35,
+                3.965389
+              ]
+            }
+          }
+        }
+      }
+    },
+    "33": {
+      "main_rank_sha256": "044ce70476366442fb9b728296972c1d8f5ea06dd90ddf0e3b361dc8a2647fe6",
+      "head_rank_sha256": "bf3be24662219ff534e6aee1c07acb9f32363a047ba5cfcfeaaa0de74ebe9a46",
+      "main_host_sha256": "10da00f037a317085e6a1f01183c97a94537fbca289f16d6aed7e2147c50ae00",
+      "head_host_sha256": "37b9f7deab4a7af30d975af2bab11847acc980488934f5955a928980a38821bb",
+      "main_http_id": "149c71bc-7bc8-49ec-9547-e6e96caac990",
+      "head_http_id": "1342cee8-8527-468e-94aa-84ca7a4968d8",
+      "returned_mp4_sha256": "d163f17a1c575e2158dc000b526959a2977db49b6579463b5f6d7cae2530060c",
+      "main": {
+        "representative_compute": {
+          "STAGE encode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 252,
+              "summed_gpu_ms": 5.128212000000004
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 126,
+              "summed_gpu_ms": 1.9629289999999988
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s64x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_64x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_1sm_relu_valpha",
+              "count": 36,
+              "summed_gpu_ms": 2.767279
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha",
+              "count": 28,
+              "summed_gpu_ms": 2.194197
+            }
+          ],
+          "STAGE denoising_stage": [
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x192_64x7_2x1_2cta_v_bz_bias_TNT",
+              "count": 512,
+              "summed_gpu_ms": 28.211931000000025
+            },
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x8_64x12_4x1_v_bz_bias_TNT",
+              "count": 128,
+              "summed_gpu_ms": 0.704055
+            },
+            {
+              "operator": "FlashAttnVarlenFunc",
+              "gpu_kernel": "kernel_cutlass_kernel_sglangkernelsopsattentionflash_attncuteflash_fwd_sm100FlashAttentionForwardSm100_object_at__tensor0000o11101213_tensor0000o11101213_tensor0000o10111213_tensor0000o11_0",
+              "count": 128,
+              "summed_gpu_ms": 256.928265
+            },
+            {
+              "operator": "aten::mm",
+              "gpu_kernel": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT",
+              "count": 128,
+              "summed_gpu_ms": 25.787296999999995
+            }
+          ],
+          "STAGE decode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 310,
+              "summed_gpu_ms": 46.637083999999966
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 157,
+              "summed_gpu_ms": 21.732380999999997
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k",
+              "count": 48,
+              "summed_gpu_ms": 74.52643599999999
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k",
+              "count": 40,
+              "summed_gpu_ms": 20.425085
+            }
+          ]
+        },
+        "python_calls": 120,
+        "stages": {
+          "STAGE encode_stage": {
+            "actual_gpu_launches": 400,
+            "sum_gpu_ms": 8.00883,
+            "finish_kernels": 0,
+            "finish_kernel_ms": 0,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                100,
+                2.493116999999999
+              ],
+              "aten::linalg_vector_norm": [
+                50,
+                0.8339470000000002
+              ],
+              "aten::clamp_min": [
+                50,
+                0.10307300000000001
+              ],
+              "aten::div": [
+                50,
+                1.990003
+              ],
+              "aten::mul": [
+                100,
+                2.11234
+              ],
+              "aten::add": [
+                50,
+                0.47635
+              ]
+            }
+          },
+          "STAGE decode_stage": {
+            "actual_gpu_launches": 598,
+            "sum_gpu_ms": 132.11863699999998,
+            "finish_kernels": 0,
+            "finish_kernel_ms": 0,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                156,
+                43.872118999999984
+              ],
+              "aten::linalg_vector_norm": [
+                78,
+                8.316089999999997
+              ],
+              "aten::clamp_min": [
+                70,
+                0.23149099999999992
+              ],
+              "aten::div": [
+                78,
+                35.92041299999999
+              ],
+              "aten::mul": [
+                144,
+                36.215582999999995
+              ],
+              "aten::add": [
+                72,
+                7.562941000000001
+              ]
+            }
+          }
+        }
+      },
+      "head": {
+        "representative_compute": {
+          "STAGE encode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 252,
+              "summed_gpu_ms": 5.137402999999999
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 126,
+              "summed_gpu_ms": 1.9634769999999997
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s64x64x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_64x64x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_1sm_relu_valpha",
+              "count": 36,
+              "summed_gpu_ms": 2.7666440000000003
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha",
+              "count": 28,
+              "summed_gpu_ms": 2.1927559999999997
+            }
+          ],
+          "STAGE denoising_stage": [
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x192_64x7_2x1_2cta_v_bz_bias_TNT",
+              "count": 512,
+              "summed_gpu_ms": 28.152040000000017
+            },
+            {
+              "operator": "aten::addmm",
+              "gpu_kernel": "nvjet_sm100_tst_128x8_64x12_4x1_v_bz_bias_TNT",
+              "count": 128,
+              "summed_gpu_ms": 0.7088969999999999
+            },
+            {
+              "operator": "FlashAttnVarlenFunc",
+              "gpu_kernel": "kernel_cutlass_kernel_sglangkernelsopsattentionflash_attncuteflash_fwd_sm100FlashAttentionForwardSm100_object_at__tensor0000o11101213_tensor0000o11101213_tensor0000o10111213_tensor0000o11_0",
+              "count": 128,
+              "summed_gpu_ms": 256.4218020000001
+            },
+            {
+              "operator": "aten::mm",
+              "gpu_kernel": "nvjet_sm100_tst_128x256_64x6_2x1_2cta_v_bz_TNT",
+              "count": 128,
+              "summed_gpu_ms": 25.747378999999988
+            }
+          ],
+          "STAGE decode_stage": [
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nchwToNhwcKernel<__nv_bfloat16, __nv_bfloat16, float, false, true, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 310,
+              "summed_gpu_ms": 46.54720999999996
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "void cudnn::engines_precompiled::nhwcToNchwKernel<__nv_bfloat16, __nv_bfloat16, float, true, false, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<float>, __nv_bfloat16 const*, __nv_bfloat16*)",
+              "count": 157,
+              "summed_gpu_ms": 21.744026000000005
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x256x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x256x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k",
+              "count": 48,
+              "summed_gpu_ms": 74.44251100000001
+            },
+            {
+              "operator": "aten::cudnn_convolution",
+              "gpu_kernel": "cutlass3x_sm100_tensorop_s256x128x16implicit_gemm_fprop_bf16_bf16_f32_void_bf16_f32_256x128x64_dyn_cga_ndhwc_ndhwc_ndhwc_align8_2sm_relu_valpha_stream_k",
+              "count": 40,
+              "summed_gpu_ms": 20.455824
+            }
+          ]
+        },
+        "python_calls": 120,
+        "stages": {
+          "STAGE encode_stage": {
+            "actual_gpu_launches": 150,
+            "sum_gpu_ms": 3.612356,
+            "finish_kernels": 50,
+            "finish_kernel_ms": 0.8925710000000001,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                50,
+                1.882194
+              ],
+              "aten::linalg_vector_norm": [
+                50,
+                0.8375910000000001
+              ],
+              "sglang::channel_rmsnorm_preserve_reduction": [
+                50,
+                0.8925710000000001
+              ]
+            }
+          },
+          "STAGE decode_stage": {
+            "actual_gpu_launches": 226,
+            "sum_gpu_ms": 55.876697,
+            "finish_kernels": 70,
+            "finish_kernel_ms": 14.234036000000001,
+            "cpu_op_correlated_launches_and_ms": {
+              "aten::copy_": [
+                78,
+                33.311094
+              ],
+              "aten::linalg_vector_norm": [
+                78,
+                8.331567000000001
+              ],
+              "sglang::channel_rmsnorm_preserve_reduction": [
+                70,
+                14.234036000000001
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "public_description": "At 9 frames, GPU launches correlated with 60 native channel normalization calls fell from 484 to 182. Their summed GPU duration was 39.19 ms on main and 16.75 ms on head. The head executed 60 Triton finish kernels. At 33 frames, GPU launches correlated with 120 native channel normalization calls fell from 998 to 376. Their summed GPU duration was 140.13 ms on main and 59.49 ms on head. The head executed 120 Triton finish kernels."
+}
