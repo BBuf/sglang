@@ -1,0 +1,160 @@
+[
+  {
+    "visit": "qual1-0",
+    "role": "main eager",
+    "route_rank_counts": {
+      "gen": {
+        "joined_http": 3,
+        "actual_replayed_steps": 0,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 0
+      },
+      "edit": {
+        "joined_http": 5,
+        "actual_replayed_steps": 0,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 0
+      }
+    },
+    "startup_captures": 0,
+    "captured_before_traffic": true,
+    "cupti": []
+  },
+  {
+    "visit": "qual1-1",
+    "role": "main generation prewarm",
+    "route_rank_counts": {
+      "gen": {
+        "joined_http": 3,
+        "actual_replayed_steps": 12,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 312
+      },
+      "edit": {
+        "joined_http": 5,
+        "actual_replayed_steps": 0,
+        "actual_signature_misses": 20,
+        "actual_cuda_segment_calls": 0
+      }
+    },
+    "startup_captures": 1,
+    "captured_before_traffic": true,
+    "cupti": []
+  },
+  {
+    "visit": "qual1-2",
+    "role": "main edit prewarm",
+    "route_rank_counts": {
+      "gen": {
+        "joined_http": 3,
+        "actual_replayed_steps": 0,
+        "actual_signature_misses": 12,
+        "actual_cuda_segment_calls": 0
+      },
+      "edit": {
+        "joined_http": 5,
+        "actual_replayed_steps": 20,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 520
+      }
+    },
+    "startup_captures": 1,
+    "captured_before_traffic": true,
+    "cupti": []
+  },
+  {
+    "visit": "qual1-3",
+    "role": "final dual prewarm",
+    "route_rank_counts": {
+      "gen": {
+        "joined_http": 3,
+        "actual_replayed_steps": 12,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 312
+      },
+      "edit": {
+        "joined_http": 5,
+        "actual_replayed_steps": 20,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 520
+      }
+    },
+    "startup_captures": 2,
+    "captured_before_traffic": true,
+    "cupti": []
+  },
+  {
+    "visit": "cupti1-0",
+    "role": "main generation prewarm",
+    "route_rank_counts": {
+      "gen": {
+        "joined_http": 4,
+        "actual_replayed_steps": 16,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 416
+      },
+      "edit": {
+        "joined_http": 6,
+        "actual_replayed_steps": 0,
+        "actual_signature_misses": 24,
+        "actual_cuda_segment_calls": 0
+      }
+    },
+    "startup_captures": 1,
+    "captured_before_traffic": true,
+    "cupti": [
+      {
+        "sha256": "71e7ed739090c44f25ceae4ad102d1ad312f17f15e557e687fab5753b6eefb35",
+        "cuda_graph_launches": {
+          "('cuda_runtime', 'cudaGraphLaunch')": 104
+        },
+        "kernels": 2170,
+        "device_activity": 2316
+      },
+      {
+        "sha256": "b0783e9b0568c0aae0a58e6d7a39d0884369904ca533f783589568fbae7d2d7e",
+        "cuda_graph_launches": {},
+        "kernels": 2128,
+        "device_activity": 2159
+      }
+    ]
+  },
+  {
+    "visit": "cupti1-1",
+    "role": "final dual prewarm",
+    "route_rank_counts": {
+      "gen": {
+        "joined_http": 4,
+        "actual_replayed_steps": 16,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 416
+      },
+      "edit": {
+        "joined_http": 6,
+        "actual_replayed_steps": 24,
+        "actual_signature_misses": 0,
+        "actual_cuda_segment_calls": 624
+      }
+    },
+    "startup_captures": 2,
+    "captured_before_traffic": true,
+    "cupti": [
+      {
+        "sha256": "a2489ed91af548332ecdf60ba70cbcd4ecb1249afb95b158609f960d654702d1",
+        "cuda_graph_launches": {
+          "('cuda_runtime', 'cudaGraphLaunch')": 104
+        },
+        "kernels": 2170,
+        "device_activity": 2316
+      },
+      {
+        "sha256": "fa4d54e9ea9744c5b959ec000d231170ebb1816b7dfe6e003b1a80c2c8aeab3e",
+        "cuda_graph_launches": {
+          "('cuda_runtime', 'cudaGraphLaunch')": 104
+        },
+        "kernels": 2248,
+        "device_activity": 2403
+      }
+    ]
+  }
+]
