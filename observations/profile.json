@@ -1,0 +1,388 @@
+{
+  "main": {
+    "stages_ms": [
+      {
+        "name": "STAGE input_stage",
+        "duration_ms": 22.709506
+      },
+      {
+        "name": "STAGE encode_stage",
+        "duration_ms": 15.873896
+      },
+      {
+        "name": "STAGE latent_prep_stage",
+        "duration_ms": 8.62731
+      },
+      {
+        "name": "STAGE denoising_stage",
+        "duration_ms": 222.032712
+      },
+      {
+        "name": "STAGE decode_stage",
+        "duration_ms": 341.564337
+      },
+      {
+        "name": "STAGE output_stage",
+        "duration_ms": 127.036665
+      }
+    ],
+    "output_stage_cpu_operators": [
+      {
+        "stage": "STAGE output_stage",
+        "duration_ms": 127.036665,
+        "inclusive_ops": [
+          {
+            "name": "aten::copy_",
+            "total_ms": 26.3731,
+            "n": 34
+          },
+          {
+            "name": "aten::to",
+            "total_ms": 23.3345,
+            "n": 28
+          },
+          {
+            "name": "aten::_to_copy",
+            "total_ms": 23.287,
+            "n": 26
+          },
+          {
+            "name": "aten::div",
+            "total_ms": 20.6457,
+            "n": 4
+          },
+          {
+            "name": "aten::fill_",
+            "total_ms": 20.3376,
+            "n": 8
+          },
+          {
+            "name": "aten::zero_",
+            "total_ms": 19.0123,
+            "n": 6
+          },
+          {
+            "name": "aten::mul",
+            "total_ms": 11.2265,
+            "n": 12
+          },
+          {
+            "name": "aten::where",
+            "total_ms": 10.871,
+            "n": 4
+          },
+          {
+            "name": "aten::zeros",
+            "total_ms": 10.2634,
+            "n": 4
+          },
+          {
+            "name": "aten::zeros_like",
+            "total_ms": 8.9715,
+            "n": 2
+          },
+          {
+            "name": "aten::add",
+            "total_ms": 7.7703,
+            "n": 2
+          },
+          {
+            "name": "aten::clamp",
+            "total_ms": 7.5929,
+            "n": 2
+          },
+          {
+            "name": "aten::add_",
+            "total_ms": 2.7526,
+            "n": 12
+          },
+          {
+            "name": "aten::hann_window",
+            "total_ms": 2.1452,
+            "n": 4
+          },
+          {
+            "name": "aten::cos_",
+            "total_ms": 1.618,
+            "n": 4
+          },
+          {
+            "name": "aten::ones_like",
+            "total_ms": 1.4443,
+            "n": 2
+          },
+          {
+            "name": "aten::gt",
+            "total_ms": 1.0946,
+            "n": 2
+          },
+          {
+            "name": "aten::mul_",
+            "total_ms": 0.2271,
+            "n": 8
+          },
+          {
+            "name": "aten::empty_strided",
+            "total_ms": 0.1918,
+            "n": 30
+          },
+          {
+            "name": "aten::empty",
+            "total_ms": 0.1577,
+            "n": 14
+          },
+          {
+            "name": "aten::empty_like",
+            "total_ms": 0.1062,
+            "n": 4
+          },
+          {
+            "name": "aten::slice",
+            "total_ms": 0.0826,
+            "n": 16
+          },
+          {
+            "name": "aten::arange",
+            "total_ms": 0.0529,
+            "n": 4
+          },
+          {
+            "name": "aten::unsqueeze",
+            "total_ms": 0.042,
+            "n": 8
+          },
+          {
+            "name": "aten::as_strided",
+            "total_ms": 0.0367,
+            "n": 26
+          },
+          {
+            "name": "aten::narrow",
+            "total_ms": 0.0344,
+            "n": 4
+          },
+          {
+            "name": "aten::select",
+            "total_ms": 0.0138,
+            "n": 2
+          },
+          {
+            "name": "aten::alias",
+            "total_ms": 0.0131,
+            "n": 5
+          },
+          {
+            "name": "aten::resize_",
+            "total_ms": 0.0108,
+            "n": 4
+          }
+        ]
+      }
+    ],
+    "stitch_and_output_python_ms": {
+      "sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/kandinsky6_sr/tiled.py(256): stitch_tiles": [
+        93.05704700000001
+      ],
+      "sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/kandinsky6_sr/tiling.py(60): stitch_tiles_hanning": [
+        53.513813,
+        11.764757
+      ],
+      "sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/kandinsky6_sr/video_io.py(168): to_output_video": [
+        33.312424
+      ]
+    },
+    "attention_kernel_calls_and_ms": {
+      "kernel_cutlass_kernel_sglangkernelsopsattentionflash_attncuteflash_fwd_sm100FlashAttentionForwardSm100_object_at__tensor0000o11101213_tensor0000o11101213_tensor0000o10111213_tensor0000o11_0": [
+        128,
+        33.64908400000002,
+        0
+      ]
+    }
+  },
+  "head": {
+    "stages_ms": [
+      {
+        "name": "STAGE input_stage",
+        "duration_ms": 22.279383000000003
+      },
+      {
+        "name": "STAGE encode_stage",
+        "duration_ms": 15.865158
+      },
+      {
+        "name": "STAGE latent_prep_stage",
+        "duration_ms": 8.73007
+      },
+      {
+        "name": "STAGE denoising_stage",
+        "duration_ms": 221.612761
+      },
+      {
+        "name": "STAGE decode_stage",
+        "duration_ms": 341.755076
+      },
+      {
+        "name": "STAGE output_stage",
+        "duration_ms": 65.113157
+      }
+    ],
+    "output_stage_cpu_operators": [
+      {
+        "stage": "STAGE output_stage",
+        "duration_ms": 65.113157,
+        "inclusive_ops": [
+          {
+            "name": "aten::copy_",
+            "total_ms": 33.0265,
+            "n": 22
+          },
+          {
+            "name": "aten::to",
+            "total_ms": 25.0053,
+            "n": 19
+          },
+          {
+            "name": "aten::_to_copy",
+            "total_ms": 24.951,
+            "n": 17
+          },
+          {
+            "name": "aten::add",
+            "total_ms": 8.1906,
+            "n": 2
+          },
+          {
+            "name": "aten::div",
+            "total_ms": 8.1871,
+            "n": 2
+          },
+          {
+            "name": "aten::mul_",
+            "total_ms": 1.9309,
+            "n": 6
+          },
+          {
+            "name": "aten::div_",
+            "total_ms": 1.818,
+            "n": 2
+          },
+          {
+            "name": "aten::clamp_",
+            "total_ms": 1.5408,
+            "n": 2
+          },
+          {
+            "name": "aten::hann_window",
+            "total_ms": 1.3582,
+            "n": 2
+          },
+          {
+            "name": "aten::masked_fill",
+            "total_ms": 1.3103,
+            "n": 1
+          },
+          {
+            "name": "aten::cos_",
+            "total_ms": 0.9969,
+            "n": 2
+          },
+          {
+            "name": "aten::mul",
+            "total_ms": 0.9847,
+            "n": 5
+          },
+          {
+            "name": "aten::eq",
+            "total_ms": 0.7883,
+            "n": 1
+          },
+          {
+            "name": "aten::clone",
+            "total_ms": 0.6483,
+            "n": 1
+          },
+          {
+            "name": "aten::masked_fill_",
+            "total_ms": 0.6136,
+            "n": 1
+          },
+          {
+            "name": "aten::empty_strided",
+            "total_ms": 0.1269,
+            "n": 17
+          },
+          {
+            "name": "aten::slice",
+            "total_ms": 0.0954,
+            "n": 12
+          },
+          {
+            "name": "aten::add_",
+            "total_ms": 0.0808,
+            "n": 4
+          },
+          {
+            "name": "aten::empty",
+            "total_ms": 0.06,
+            "n": 5
+          },
+          {
+            "name": "aten::empty_like",
+            "total_ms": 0.0334,
+            "n": 1
+          },
+          {
+            "name": "aten::narrow",
+            "total_ms": 0.0312,
+            "n": 2
+          },
+          {
+            "name": "aten::as_strided",
+            "total_ms": 0.0296,
+            "n": 16
+          },
+          {
+            "name": "aten::arange",
+            "total_ms": 0.0263,
+            "n": 2
+          },
+          {
+            "name": "aten::select",
+            "total_ms": 0.0228,
+            "n": 2
+          },
+          {
+            "name": "aten::unsqueeze",
+            "total_ms": 0.013,
+            "n": 2
+          },
+          {
+            "name": "aten::resize_",
+            "total_ms": 0.0052,
+            "n": 2
+          },
+          {
+            "name": "aten::alias",
+            "total_ms": 0.0015,
+            "n": 1
+          }
+        ]
+      }
+    ],
+    "stitch_and_output_python_ms": {
+      "sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/kandinsky6_sr/tiled.py(257): stitch_tiles": [
+        25.943786
+      ],
+      "sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/kandinsky6_sr/video_io.py(168): to_output_video": [
+        38.564318
+      ]
+    },
+    "attention_kernel_calls_and_ms": {
+      "kernel_cutlass_kernel_sglangkernelsopsattentionflash_attncuteflash_fwd_sm100FlashAttentionForwardSm100_object_at__tensor0000o11101213_tensor0000o11101213_tensor0000o10111213_tensor0000o11_0": [
+        128,
+        33.638154,
+        0
+      ]
+    }
+  }
+}
