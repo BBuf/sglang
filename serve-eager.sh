@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+CUDA_VISIBLE_DEVICES=0,1 SGLANG_DIFFUSION_FLASHINFER_ULYSSES=false SGLANG_DIFFUSION_ULYSSES_PIPELINE_GROUPS=-1 SGLANG_DIFFUSION_FLASHINFER_ULYSSES_BACKEND=auto taskset -c "${CPUSET:-48-71}" sglang serve --model-path "${MODEL_PATH:?set to checkpoint directory}" --model-id OpenMOSS-Team/MOSS-Image-Base --backend sglang --host 127.0.0.1 --port 30000 --scheduler-port 30611 --master-port 30503 --output-path '' --num-gpus 2 --cfg-parallel-size 1 --tp-size 1 --sp-degree 2 --ulysses-degree 2 --ring-degree 1 --dit-layerwise-offload false --dit-cpu-offload false --text-encoder-cpu-offload false --vae-cpu-offload false --component-attention-backends '{"transformer": "fa"}' --enable-breakable-cuda-graph false --enable-torch-compile false
