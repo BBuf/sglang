@@ -1,0 +1,544 @@
+{
+  "model": "circlestone-labs/Anima-Base-v1.0-Diffusers",
+  "weights_revision": "073c3a9db359c31ad0e8aa268d15775473c2176c",
+  "main": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+  "head": "41f38f47a9cefad46a8937111c8320a32778e0d8",
+  "gpu": {
+    "model": "NVIDIA GB300",
+    "count": 1
+  },
+  "size": "1024x1024",
+  "seed": 1101,
+  "quality": "lossless",
+  "graph": "eager",
+  "batch_size": 1,
+  "concurrency": 1,
+  "serving_model_properties": {
+    "id": "circlestone-labs/Anima-Base-v1.0-Diffusers",
+    "num_gpus": 1,
+    "task_type": "T2I",
+    "dit_precision": "bf16",
+    "vae_precision": "bf16",
+    "pipeline_class": "AnimaPipeline"
+  },
+  "environment": {
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "gpu_memory_bytes": 297023438848,
+    "omp_threads": 8,
+    "cpu_affinity_count": 70,
+    "cgroup_limits": {
+      "cpu.max": "max 100000",
+      "cpuset.cpus.effective": "0-69",
+      "memory.max": "472446402560"
+    }
+  },
+  "server_argv": [
+    "sglang",
+    "serve",
+    "--model-path",
+    "MODEL_DIR",
+    "--model-id",
+    "circlestone-labs/Anima-Base-v1.0-Diffusers",
+    "--pipeline-class-name",
+    "AnimaModularPipeline",
+    "--backend",
+    "sglang",
+    "--num-gpus",
+    "1",
+    "--tp-size",
+    "1",
+    "--ulysses-degree",
+    "1",
+    "--component-residency",
+    "all=resident",
+    "--enable-torch-compile",
+    "false",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "32150",
+    "--scheduler-port",
+    "32350",
+    "--master-port",
+    "32550",
+    "--output-path",
+    "OUTPUT_DIR",
+    "--warmup-mode",
+    "off",
+    "--enable-breakable-cuda-graph",
+    "false"
+  ],
+  "warmups_per_service": 6,
+  "steady_requests_per_service": 12,
+  "blocks": {
+    "http_p50_ms": {
+      "main_median_of_four_visits": 5424.221909139305,
+      "head_median_of_four_visits": 4865.4252253472805,
+      "aa_spread_pct": 3.6793692843568957,
+      "blocks": [
+        {
+          "main": 5402.443445753306,
+          "head": 5018.936559092253,
+          "head_change_pct": -7.098767261738126
+        },
+        {
+          "main": 5471.434746868908,
+          "head": 4686.16464920342,
+          "head_change_pct": -14.352178797615533
+        }
+      ]
+    },
+    "http_p95_ms": {
+      "main_median_of_four_visits": 5517.445231485181,
+      "head_median_of_four_visits": 4964.349405304529,
+      "aa_spread_pct": 4.820864369285844,
+      "blocks": [
+        {
+          "main": 5505.332148005255,
+          "head": 5084.018746274523,
+          "head_change_pct": -7.652824396496872
+        },
+        {
+          "main": 5551.7270646756515,
+          "head": 4840.816558361985,
+          "head_change_pct": -12.805213549438065
+        }
+      ]
+    },
+    "saved_p50_ms": {
+      "main_median_of_four_visits": 5465.031414292753,
+      "head_median_of_four_visits": 4906.705315690488,
+      "aa_spread_pct": 3.6261213283095204,
+      "blocks": [
+        {
+          "main": 5445.114810485393,
+          "head": 5054.628887446597,
+          "head_change_pct": -7.1713074311464675
+        },
+        {
+          "main": 5500.209380639717,
+          "head": 4720.0549216941,
+          "head_change_pct": -14.184086549353857
+        }
+      ]
+    },
+    "saved_p95_ms": {
+      "main_median_of_four_visits": 5557.789880339988,
+      "head_median_of_four_visits": 5014.472306077369,
+      "aa_spread_pct": 4.605260542194523,
+      "blocks": [
+        {
+          "main": 5540.3558254707605,
+          "head": 5123.0418232269585,
+          "head_change_pct": -7.532259937624907
+        },
+        {
+          "main": 5600.649387110025,
+          "head": 4895.40767124854,
+          "head_change_pct": -12.592141859203121
+        }
+      ]
+    },
+    "denoise_p50_ms": {
+      "main_median_of_four_visits": 4913.520056288689,
+      "head_median_of_four_visits": 4361.734953243285,
+      "aa_spread_pct": 3.7520656803876844,
+      "blocks": [
+        {
+          "main": 4898.255636449903,
+          "head": 4494.885994121432,
+          "head_change_pct": -8.234965103226422
+        },
+        {
+          "main": 4955.38323931396,
+          "head": 4191.212500678375,
+          "head_change_pct": -15.421021982174265
+        }
+      ]
+    },
+    "server_p50_ms": {
+      "main_median_of_four_visits": 5349.548933329061,
+      "head_median_of_four_visits": 4802.330206846818,
+      "aa_spread_pct": 3.6343068931014355,
+      "blocks": [
+        {
+          "main": 5336.3476055674255,
+          "head": 4955.112123163417,
+          "head_change_pct": -7.144127605298134
+        },
+        {
+          "main": 5395.40989859961,
+          "head": 4621.26973294653,
+          "head_change_pct": -14.348125169396486
+        }
+      ]
+    },
+    "startup_s": {
+      "main_median_of_four_visits": 27.801424094010144,
+      "head_median_of_four_visits": 27.80408301204443,
+      "aa_spread_pct": 92.75434535920037,
+      "blocks": [
+        {
+          "main": 27.7981921043247,
+          "head": 28.05282096657902,
+          "head_change_pct": 0.9159907280974044
+        },
+        {
+          "main": 27.802761578001082,
+          "head": 27.555742930155247,
+          "head_change_pct": -0.8884680291661673
+        }
+      ]
+    },
+    "peak_allocated_mb": {
+      "main_median_of_four_visits": 5885.15,
+      "head_median_of_four_visits": 5934.76,
+      "aa_spread_pct": 0.0,
+      "blocks": [
+        {
+          "main": 5885.15,
+          "head": 5934.76,
+          "head_change_pct": 0.8429691681605567
+        },
+        {
+          "main": 5885.15,
+          "head": 5934.76,
+          "head_change_pct": 0.8429691681605567
+        }
+      ]
+    },
+    "steady_http_service_rate_hz": {
+      "main_median_of_four_visits": 0.18414470879776157,
+      "head_median_of_four_visits": 0.20622197555899022,
+      "aa_spread_pct": 3.169394584752977,
+      "blocks": [
+        {
+          "main": 0.18485934986967845,
+          "head": 0.19971594529466136,
+          "head_change_pct": 8.036702193022126
+        },
+        {
+          "main": 0.18254710744130848,
+          "head": 0.21292317562533408,
+          "head_change_pct": 16.640125724145992
+        }
+      ]
+    },
+    "steady_client_wall_rate_hz": {
+      "main_median_of_four_visits": 0.18182122147438434,
+      "head_median_of_four_visits": 0.20318610567116083,
+      "aa_spread_pct": 2.528818834545504,
+      "blocks": [
+        {
+          "main": 0.18236658327171743,
+          "head": 0.1966049362934772,
+          "head_change_pct": 7.8075449823750365
+        },
+        {
+          "main": 0.18031884166150486,
+          "head": 0.20982717267459428,
+          "head_change_pct": 16.3645300408942
+        }
+      ]
+    }
+  },
+  "visits": {
+    "aa1": {
+      "http_p50_ms": 5510.058052372187,
+      "http_p95_ms": 5787.002644641325,
+      "saved_p50_ms": 5563.984494656324,
+      "saved_p95_ms": 5809.8437724635005,
+      "denoise_p50_ms": 4978.314032778144,
+      "server_p50_ms": 5426.219632383436,
+      "startup_s": 53.1063645798713,
+      "peak_allocated_mb": 5885.15,
+      "warmup_saved_ms": [
+        79224.64425582439,
+        8434.630195610225,
+        6054.659121669829,
+        5833.007006905973,
+        5540.454880334437,
+        5371.201461181045
+      ],
+      "steady_http_service_rate_hz": 0.1804311692028909,
+      "steady_client_wall_rate_hz": 0.17831961394616824,
+      "source_sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7"
+    },
+    "aa2": {
+      "http_p50_ms": 5559.318921063095,
+      "http_p95_ms": 5692.849119845778,
+      "saved_p50_ms": 5613.936787471175,
+      "saved_p95_ms": 5772.663600556552,
+      "denoise_p50_ms": 5023.536417633295,
+      "server_p50_ms": 5472.080160398036,
+      "startup_s": 27.549779574386775,
+      "peak_allocated_mb": 5885.15,
+      "warmup_saved_ms": [
+        7319.641030393541,
+        5492.685186676681,
+        5461.7505660280585,
+        5555.406398139894,
+        5406.415929086506,
+        5329.983714967966
+      ],
+      "steady_http_service_rate_hz": 0.18103575932370972,
+      "steady_client_wall_rate_hz": 0.17824076607618103,
+      "source_sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7"
+    },
+    "aa3": {
+      "http_p50_ms": 5356.583537533879,
+      "http_p95_ms": 5512.558109825477,
+      "saved_p50_ms": 5412.1799590066075,
+      "saved_p95_ms": 5543.997573433444,
+      "denoise_p50_ms": 4836.746805347502,
+      "server_p50_ms": 5274.874686263502,
+      "startup_s": 27.552978684194386,
+      "peak_allocated_mb": 5885.15,
+      "warmup_saved_ms": [
+        7337.213668972254,
+        5557.967694476247,
+        5792.810487560928,
+        5451.153294183314,
+        5329.042321071029,
+        5271.13869599998
+      ],
+      "steady_http_service_rate_hz": 0.186168906755363,
+      "steady_client_wall_rate_hz": 0.18275014605934056,
+      "source_sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7"
+    },
+    "a1": {
+      "http_p50_ms": 5425.930064171553,
+      "http_p95_ms": 5551.305509405211,
+      "saved_p50_ms": 5479.302464053035,
+      "saved_p95_ms": 5570.763869397342,
+      "denoise_p50_ms": 4925.648582167923,
+      "server_p50_ms": 5364.040079526603,
+      "startup_s": 28.050232832320035,
+      "peak_allocated_mb": 5885.15,
+      "warmup_saved_ms": [
+        7440.096254460514,
+        5695.331366732717,
+        5336.617694236338,
+        5479.271199554205,
+        5393.089507706463,
+        5418.084689415991
+      ],
+      "steady_http_service_rate_hz": 0.18382305152630668,
+      "steady_client_wall_rate_hz": 0.18149181361247999,
+      "source_sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7"
+    },
+    "b1": {
+      "http_p50_ms": 4984.1962568461895,
+      "http_p95_ms": 5056.843567127362,
+      "saved_p50_ms": 5026.685549411923,
+      "saved_p95_ms": 5087.911183433607,
+      "denoise_p50_ms": 4468.394474126399,
+      "server_p50_ms": 4920.449132565409,
+      "startup_s": 28.054158505052328,
+      "peak_allocated_mb": 5934.76,
+      "warmup_saved_ms": [
+        8903.281174600124,
+        5390.42105525732,
+        4908.519702032208,
+        4981.487738899887,
+        4872.7658139541745,
+        4821.970266290009
+      ],
+      "steady_http_service_rate_hz": 0.20116934514927687,
+      "steady_client_wall_rate_hz": 0.19771876977541253,
+      "source_sha": "41f38f47a9cefad46a8937111c8320a32778e0d8"
+    },
+    "b2": {
+      "http_p50_ms": 5053.676861338317,
+      "http_p95_ms": 5111.193925421685,
+      "saved_p50_ms": 5082.572225481272,
+      "saved_p95_ms": 5158.17246302031,
+      "denoise_p50_ms": 4521.377514116466,
+      "server_p50_ms": 4989.775113761425,
+      "startup_s": 28.051483428105712,
+      "peak_allocated_mb": 5934.76,
+      "warmup_saved_ms": [
+        7782.23495464772,
+        5439.267767593265,
+        5061.459914781153,
+        4948.37679900229,
+        4939.562223851681,
+        5201.838538050652
+      ],
+      "steady_http_service_rate_hz": 0.19826254544004587,
+      "steady_client_wall_rate_hz": 0.1954911028115419,
+      "source_sha": "41f38f47a9cefad46a8937111c8320a32778e0d8"
+    },
+    "a2": {
+      "http_p50_ms": 5378.95682733506,
+      "http_p95_ms": 5459.3587866052985,
+      "saved_p50_ms": 5410.927156917751,
+      "saved_p95_ms": 5509.947781544179,
+      "denoise_p50_ms": 4870.862690731883,
+      "server_p50_ms": 5308.655131608248,
+      "startup_s": 27.546151376329362,
+      "peak_allocated_mb": 5885.15,
+      "warmup_saved_ms": [
+        7261.959356255829,
+        5426.589536480606,
+        5585.361088626087,
+        5252.768198028207,
+        5329.88996990025,
+        5301.430909894407
+      ],
+      "steady_http_service_rate_hz": 0.1858956482130502,
+      "steady_client_wall_rate_hz": 0.18324135293095486,
+      "source_sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7"
+    },
+    "a3": {
+      "http_p50_ms": 5422.513754107058,
+      "http_p95_ms": 5483.5849535651505,
+      "saved_p50_ms": 5450.760364532471,
+      "saved_p95_ms": 5544.815891282633,
+      "denoise_p50_ms": 4901.391530409455,
+      "server_p50_ms": 5335.057787131518,
+      "startup_s": 27.552615355700254,
+      "peak_allocated_mb": 5885.15,
+      "warmup_saved_ms": [
+        7212.89053093642,
+        5633.2873506471515,
+        5742.152284830809,
+        5269.901380874217,
+        5431.77386559546,
+        5327.768845483661
+      ],
+      "steady_http_service_rate_hz": 0.18446636606921646,
+      "steady_client_wall_rate_hz": 0.18215062933628867,
+      "source_sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7"
+    },
+    "b3": {
+      "http_p50_ms": 4746.6541938483715,
+      "http_p95_ms": 4809.777873242274,
+      "saved_p50_ms": 4786.725081969053,
+      "saved_p95_ms": 4849.781913775951,
+      "denoise_p50_ms": 4255.075432360172,
+      "server_p50_ms": 4684.211281128228,
+      "startup_s": 27.556682595983148,
+      "peak_allocated_mb": 5934.76,
+      "warmup_saved_ms": [
+        7504.9767242744565,
+        5039.935205131769,
+        4908.44373498112,
+        4666.935328394175,
+        4607.643413357437,
+        4701.863808557391
+      ],
+      "steady_http_service_rate_hz": 0.21127460596870357,
+      "steady_client_wall_rate_hz": 0.20865344156690913,
+      "source_sha": "41f38f47a9cefad46a8937111c8320a32778e0d8"
+    },
+    "b4": {
+      "http_p50_ms": 4625.675104558468,
+      "http_p95_ms": 4871.855243481696,
+      "saved_p50_ms": 4653.384761419147,
+      "saved_p95_ms": 4941.03342872113,
+      "denoise_p50_ms": 4127.3495689965785,
+      "server_p50_ms": 4558.328184764832,
+      "startup_s": 27.554803264327347,
+      "peak_allocated_mb": 5934.76,
+      "warmup_saved_ms": [
+        7416.85080435127,
+        4760.568716563284,
+        4857.611835002899,
+        4885.053900070488,
+        4570.73512300849,
+        4622.0278879627585
+      ],
+      "steady_http_service_rate_hz": 0.21457174528196457,
+      "steady_client_wall_rate_hz": 0.21100090378227945,
+      "source_sha": "41f38f47a9cefad46a8937111c8320a32778e0d8"
+    },
+    "a4": {
+      "http_p50_ms": 5520.355739630759,
+      "http_p95_ms": 5619.8691757861525,
+      "saved_p50_ms": 5549.658396746963,
+      "saved_p95_ms": 5656.482882937416,
+      "denoise_p50_ms": 5009.374948218465,
+      "server_p50_ms": 5455.762010067701,
+      "startup_s": 28.05290780030191,
+      "peak_allocated_mb": 5885.15,
+      "warmup_saved_ms": [
+        7460.324429906905,
+        5491.486650891602,
+        5423.342498019338,
+        5437.656289897859,
+        5516.980595886707,
+        5663.373691029847
+      ],
+      "steady_http_service_rate_hz": 0.18062784881340047,
+      "steady_client_wall_rate_hz": 0.17848705398672104,
+      "source_sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7"
+    }
+  },
+  "lossless_comparisons": [
+    {
+      "sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+      "verified_pngs": 18,
+      "first_request": "3703096e-15ce-40b8-b9d5-756d88671ad5"
+    },
+    {
+      "sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+      "verified_pngs": 18,
+      "first_request": "08f46c0d-cb85-4682-acac-a19bf92dd808"
+    },
+    {
+      "sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+      "verified_pngs": 18,
+      "first_request": "28005952-3d4c-44ec-bdf6-08494efc74ed"
+    },
+    {
+      "sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+      "verified_pngs": 18,
+      "first_request": "4352305d-8557-496e-9bbd-85bf03c3353a"
+    },
+    {
+      "sha": "41f38f47a9cefad46a8937111c8320a32778e0d8",
+      "verified_pngs": 18,
+      "first_request": "e10054f4-9ba7-472a-b58f-953c184000a3"
+    },
+    {
+      "sha": "41f38f47a9cefad46a8937111c8320a32778e0d8",
+      "verified_pngs": 18,
+      "first_request": "0e14a2a1-83d2-420a-9c60-39f513dd4ddc"
+    },
+    {
+      "sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+      "verified_pngs": 18,
+      "first_request": "2f360a93-1926-4bfe-811e-baeb3b78c7b3"
+    },
+    {
+      "sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+      "verified_pngs": 18,
+      "first_request": "8642ff23-fb07-4361-a882-45904c063622"
+    },
+    {
+      "sha": "41f38f47a9cefad46a8937111c8320a32778e0d8",
+      "verified_pngs": 18,
+      "first_request": "2cbd68bd-e559-4fb1-a789-5c1f6e5b084e"
+    },
+    {
+      "sha": "41f38f47a9cefad46a8937111c8320a32778e0d8",
+      "verified_pngs": 18,
+      "first_request": "32b64dae-34e5-484b-81e3-9c3382b34141"
+    },
+    {
+      "sha": "5726ab3906cd8eb4afdf826631aee36f008b99e7",
+      "verified_pngs": 18,
+      "first_request": "4c329acd-597b-4596-a4d1-a960d3c15232"
+    }
+  ],
+  "timing_client_sha256": "baa118ef25c5783df97ab08023a63a68a7436418a003eab36577a9ce7f10382e",
+  "image_cohort_sha256": "e025cf4f574bb974f103623a67ee46566a43c27f2299ab8ed93d51fd723fc9dd",
+  "source_png_sha256": {
+    "main": "5b7dec2bfaabbe84f06f5595f008134021c129f62336fb259a50caf8c7ce0848",
+    "head": "5b7dec2bfaabbe84f06f5595f008134021c129f62336fb259a50caf8c7ce0848"
+  },
+  "figure_sha256": "f98032a1e5137b8c76c62f6d45fe4f832afb198764f2f5c0cd438ddbe4f1fab2",
+  "throughput_definition": "12 outputs from first steady HTTP send to last PNG write on the same client monotonic clock, including between-request client verification. Null for older visits lacking clock endpoints."
+}
