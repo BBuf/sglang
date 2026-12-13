@@ -1,0 +1,155 @@
+diff --git a/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/generation_graph.py b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/generation_graph.py
+index 8e1aa90..77f86c8 100644
+--- a/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/generation_graph.py
++++ b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/generation_graph.py
+@@ -3,6 +3,7 @@ from contextvars import ContextVar
+ 
+ import torch
+ from torch import nn
++from transformers.cache_utils import DynamicCache
+ 
+ from sglang.multimodal_gen.runtime.breakable_cuda_graph.runner import (
+     BaseBreakableCudaGraphRunner,
+@@ -69,9 +70,51 @@ class _GenerationStack(nn.Module):
+         return hidden_states
+ 
+ 
++class _Prefix(nn.Module):
++    def __init__(self, model):
++        super().__init__()
++        self.model = model
++
++    def forward(self, input_ids, indexes, attention_mask):
++        out = self.model(
++            input_ids=input_ids,
++            indexes=indexes,
++            attention_mask=attention_mask,
++            use_cache=True,
++        )
++        # Let the runner clone the tensors before the next replay. The mutable
++        # request cache and its flash buffers must stay outside the graph.
++        states = tuple(
++            (layer.keys, layer.values) for layer in out.past_key_values.layers
++        )
++        return out.last_hidden_state, states
++
++
+ class GenerationGraph(BaseBreakableCudaGraphRunner):
+     def __init__(self, model):
+         super().__init__(_GenerationStack(model), next(model.parameters()).device)
++        attn = model.layers[0].self_attn
++        self.supports_prefix = not model.has_sliding_layers and all(
++            rope.rope_type in (None, "default")
++            for rope in (attn.rotary_emb, attn.rotary_emb_hw)
++        )
++        self.prefix = BaseBreakableCudaGraphRunner(_Prefix(model), self.device)
++
++    def reset(self, *, disabled_reason=None):
++        self.prefix.reset(disabled_reason=disabled_reason)
++        super().reset(disabled_reason=disabled_reason)
++
++    def prefill(self, input_ids, indexes, attention_mask, warmup):
++        inputs = dict(
++            input_ids=input_ids, indexes=indexes, attention_mask=attention_mask
++        )
++        if warmup:
++            self.prefix.capture(**inputs)
++        hidden, states = self.prefix(**inputs)
++        cache = DynamicCache(
++            ddp_cache_data=states, config=self.transformer.model.config
++        )
++        return cache, hidden
+ 
+     def predict(self, hidden_states, indexes, cache, warmup):
+         inputs = dict(hidden_states=hidden_states, indexes=indexes)
+diff --git a/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_neo_chat.py b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_neo_chat.py
+index 34990bd..1e2d0e1 100644
+--- a/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_neo_chat.py
++++ b/python/sglang/multimodal_gen/runtime/models/sensenova_u1/neo_unify/modeling_neo_chat.py
+@@ -13,6 +13,7 @@ from transformers.utils import logging
+ 
+ from .configuration_neo_chat import NEOChatConfig, NEOMoELLMConfig
+ from .conversation import get_conv_template
++from .generation_graph import generation_graph
+ from .modeling_fm_modules import (
+     ConvDecoder,
+     FlowMatchingHead,
+@@ -508,6 +509,15 @@ class NEOChatModel(PreTrainedModel):
+         return torch.stack([t_image, h_image, w_image], dim=0)
+ 
+     def _t2i_prefix_forward(self, input_ids, indexes, attention_mask):
++        active = generation_graph.get()
++        if (
++            active is not None
++            and input_ids.shape[0] == 1
++            and getattr(self, "_layer_offload_phase_callback", None) is None
++            and active[0].supports_prefix
++        ):
++            runner, warmup = active
++            return runner.prefill(input_ids, indexes, attention_mask, warmup)
+         out = self.language_model.model(
+             input_ids=input_ids,
+             indexes=indexes,
+diff --git a/python/sglang/multimodal_gen/test/unit/test_sensenova_u1_backbone.py b/python/sglang/multimodal_gen/test/unit/test_sensenova_u1_backbone.py
+index b1e5dcb..534c5da 100644
+--- a/python/sglang/multimodal_gen/test/unit/test_sensenova_u1_backbone.py
++++ b/python/sglang/multimodal_gen/test/unit/test_sensenova_u1_backbone.py
+@@ -119,6 +119,7 @@ def test_dense_generation_graph_uses_each_requests_prefix():
+         generation_graph,
+     )
+     from sglang.multimodal_gen.runtime.models.sensenova_u1.neo_unify.modeling_neo_chat import (
++        NEOChatModel,
+         prepare_flash_kv_cache,
+     )
+     from sglang.multimodal_gen.runtime.models.sensenova_u1.neo_unify.modeling_qwen3 import (
+@@ -144,14 +145,16 @@ def test_dense_generation_graph_uses_each_requests_prefix():
+     def predict(tokens, graph):
+         positions = torch.arange(len(tokens), device="cuda")
+         zeros = torch.zeros_like(positions)
+-        cache = model.model(
+-            input_ids=torch.tensor([tokens], device="cuda"),
+-            indexes=torch.stack((positions, zeros, zeros)),
+-            attention_mask={
+-                "full_attention": create_block_causal_mask(positions[None])
+-            },
+-            use_cache=True,
+-        ).past_key_values
++        context = generation_graph.set(graph)
++        try:
++            cache, _ = NEOChatModel._t2i_prefix_forward(
++                SimpleNamespace(language_model=model),
++                torch.tensor([tokens], device="cuda"),
++                torch.stack((positions, zeros, zeros)),
++                {"full_attention": create_block_causal_mask(positions[None])},
++            )
++        finally:
++            generation_graph.reset(context)
+         prepare_flash_kv_cache(cache, current_len=4, batch_size=1)
+         indexes = torch.tensor(
+             [[len(tokens)] * 4, [0, 0, 1, 1], [0, 1, 0, 1]], device="cuda"
+@@ -175,21 +178,24 @@ def test_dense_generation_graph_uses_each_requests_prefix():
+         ]
+ 
+     results = []
+-    for i, tokens in enumerate(([1, 2, 3], [8, 9, 7, 4, 1], [1, 2, 3])):
++    for i, tokens in enumerate(([1, 2, 3], [8, 9, 7, 4, 1], [1, 2, 3], [3, 2, 1])):
+         expected = predict(tokens, None)
+         actual = predict(tokens, (runner, i == 0))
+         torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+         assert len(runner.entries) == 1
++        assert len(runner.prefix.entries) == 1
+         assert next(iter(runner.entries.values())).num_segments == 3
+         results.append(actual[0])
+     assert torch.equal(results[0], results[2])
+     assert not torch.equal(results[0], results[1])
++    assert not torch.equal(results[0], results[3])
+ 
+     controller = MemoryOccupationController(
+         SimpleNamespace(modules={"model": model}), rank=0, use_fsdp_inference=False
+     )
+     assert controller.release_memory_occupation()["success"]
+     assert not runner.entries
++    assert not runner.prefix.entries
+     assert controller.resume_memory_occupation()["success"]
+     assert model.model.generation_graph_for_request(warmup=False) is None
+     new_runner = model.model.generation_graph_for_request(warmup=True)
