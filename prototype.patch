@@ -1,0 +1,322 @@
+diff --git a/python/sglang/multimodal_gen/runtime/models/dits/moss_image.py b/python/sglang/multimodal_gen/runtime/models/dits/moss_image.py
+index 870134524ff2ffc07a59069a89a72f4cd9ace4ff..82b2a9707dbe6782d65f01487f4da9609b05186a 100644
+--- a/python/sglang/multimodal_gen/runtime/models/dits/moss_image.py
++++ b/python/sglang/multimodal_gen/runtime/models/dits/moss_image.py
+@@ -302,7 +302,7 @@ class _Block(nn.Module):
+         self.proj["ffn_up_gate"] = nn.Linear(dim, 2 * ffn_dim, bias=False)
+         self.proj["ffn_down"] = nn.Linear(ffn_dim, dim, bias=False)
+ 
+-    def forward(self, x, rope, modulation, attn_mask_meta=None, fuse_qkv=False):
++    def _before_ffn(self, x, rope, modulation, attn_mask_meta, fuse_qkv):
+         shift_a, scale_a, gate_a, shift_f, scale_f, gate_f = modulation.unbind(1)
+         y = _norm_modulate(self.norm1, x, scale_a, shift_a)
+         dtype = self.proj["qkv"].weight.dtype
+@@ -332,9 +332,28 @@ class _Block(nn.Module):
+             gate_a[:, None],
+         )
+         y = _norm_modulate(self.norm2, x, scale_f, shift_f)
+-        hidden, gate = self.proj["ffn_up_gate"](y.to(dtype)).chunk(2, -1)
+-        return residual_gate_add(
+-            x, self.proj["ffn_down"](_situ(hidden, gate)), gate_f[:, None]
++        return x, y.to(dtype), gate_f[:, None]
++
++    def _ffn(self, y):
++        hidden, gate = self.proj["ffn_up_gate"](y).chunk(2, -1)
++        return self.proj["ffn_down"](_situ(hidden, gate))
++
++    def forward(
++        self, x, rope, modulation, attn_mask_meta=None, fuse_qkv=False, *, uncond=None
++    ):
++        x, y, gate = self._before_ffn(x, rope, modulation, attn_mask_meta, fuse_qkv)
++        if uncond is None:
++            return residual_gate_add(x, self._ffn(y), gate)
++
++        # Each branch attends at its true length. Only the pointwise FFN
++        # shares a pair of GEMMs, with no padding or cross-branch attention.
++        neg, neg_rope = uncond
++        neg, z, neg_gate = self._before_ffn(neg, neg_rope, modulation, None, False)
++        sizes = (y.shape[1], z.shape[1])
++        updates = self._ffn(torch.cat((y, z), dim=1)).split(sizes, dim=1)
++        return (
++            residual_gate_add(x, updates[0], gate),
++            residual_gate_add(neg, updates[1], neg_gate),
+         )
+ 
+ 
+@@ -542,6 +561,9 @@ class MOSSImageTransformer(BaseDiT, LayerwiseOffloadableModuleMixin):
+         prepared_conditioning: MOSSImageConditioning | None = None,
+         skip_layers=(),
+         fuse_qkv=False,
++        *,
++        uncond_conditioning: MOSSImageConditioning | None = None,
++        uncond_skip_layers=(),
+     ):
+         skip_layers = validate_skip_layers(skip_layers, self.config.num_layers)
+         if (
+@@ -559,6 +581,20 @@ class MOSSImageTransformer(BaseDiT, LayerwiseOffloadableModuleMixin):
+             raise ValueError(
+                 "Prepared conditioning must match the latent batch and size."
+             )
++        if uncond_conditioning is not None:
++            if (
++                batch != 1
++                or prepared_conditioning is None
++                or uncond_conditioning.spatial_shape != (height, width)
++                or uncond_conditioning.batch_size != 1
++                or self._sequence_parallel
++                or skip_layers
++                or fuse_qkv
++            ):
++                raise ValueError("Paired CFG requires two single-sample conditionings.")
++            uncond_skip_layers = validate_skip_layers(
++                uncond_skip_layers, self.config.num_layers
++            )
+         times = torch.as_tensor(
+             timestep, device=hidden_states.device, dtype=torch.float32
+         ).reshape(-1)
+@@ -615,6 +651,20 @@ class MOSSImageTransformer(BaseDiT, LayerwiseOffloadableModuleMixin):
+             )
+             x = torch.cat((group_video, group.text), 1)
+             rope = group.rope
++            if uncond_conditioning is not None:
++                # Both branches start with the same latent and timestep. Keep
++                # the original B=1 shapes for modulation, embeddings and heads.
++                other = uncond_conditioning.groups[0]
++                neg = torch.cat((group_video, other.text), 1)
++                for index, layer in enumerate(self.layers):
++                    if index in uncond_skip_layers:
++                        x = layer(x, rope, group_mod)
++                    else:
++                        x, neg = layer(x, rope, group_mod, uncond=(neg, other.rope))
++                return (
++                    self._video_head(x, group_head, height, width),
++                    self._video_head(neg, group_head, height, width),
++                )
+             layer_kwargs = {"fuse_qkv": fuse_qkv}
+             if self._sequence_parallel:
+                 x, shard = shard_seq(x)
+@@ -627,21 +677,24 @@ class MOSSImageTransformer(BaseDiT, LayerwiseOffloadableModuleMixin):
+                     x = layer(x, rope, group_mod, **layer_kwargs)
+             if self._sequence_parallel:
+                 x = gather_seq(x, shard.orig_len)
+-            x = self.final_norm_video(
+-                x[:, : height * width].to(self.final_norm_video.weight.dtype)
+-            )
+-            x = x * (1 + group_head[:, 1, None]) + group_head[:, 0, None]
+-            x = self.final_linear_video(x.to(self.final_linear_video.weight.dtype))
+-            sample = (
+-                x.transpose(1, 2)
+-                .reshape(x.shape[0], -1, height, width)
+-                .to(dtype=torch.float32, memory_format=torch.contiguous_format)
+-            )
++            sample = self._video_head(x, group_head, height, width)
+             if indices is None:
+                 return sample
+             outputs.index_copy_(0, indices, sample)
+         return outputs
+ 
++    def _video_head(self, x, group_head, height, width):
++        x = self.final_norm_video(
++            x[:, : height * width].to(self.final_norm_video.weight.dtype)
++        )
++        x = x * (1 + group_head[:, 1, None]) + group_head[:, 0, None]
++        x = self.final_linear_video(x.to(self.final_linear_video.weight.dtype))
++        return (
++            x.transpose(1, 2)
++            .reshape(x.shape[0], -1, height, width)
++            .to(dtype=torch.float32, memory_format=torch.contiguous_format)
++        )
++
+     def post_load_weights(self):
+         self.rope.reset_bands()
+ 
+diff --git a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/moss_image.py b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/moss_image.py
+index c8404cc25817be90826a3b921e1e6bd2468e6d30..144445080bee29a5377f6cef05fc3997890fba3e 100644
+--- a/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/moss_image.py
++++ b/python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/moss_image.py
+@@ -49,12 +49,18 @@ from sglang.multimodal_gen.runtime.distributed import get_local_torch_device
+ from sglang.multimodal_gen.runtime.distributed.cfg_parallel_utils import (
+     run_cfg_parallel,
+ )
+-from sglang.multimodal_gen.runtime.distributed.cfg_policy import CFGPolicy
++from sglang.multimodal_gen.runtime.distributed.cfg_policy import CFGBranch, CFGPolicy
+ from sglang.multimodal_gen.runtime.managers.forward_context import set_forward_context
+ from sglang.multimodal_gen.runtime.managers.memory_managers.component_manager import (
+     ComponentUse,
+ )
+-from sglang.multimodal_gen.runtime.models.dits.moss_image import validate_skip_layers
++from sglang.multimodal_gen.runtime.managers.memory_managers.layerwise_offload import (
++    is_layerwise_offloaded_module,
++)
++from sglang.multimodal_gen.runtime.models.dits.moss_image import (
++    MOSSImageTransformer,
++    validate_skip_layers,
++)
+ from sglang.multimodal_gen.runtime.pipelines_core.diffusion_scheduler_utils import (
+     get_or_create_request_scheduler,
+ )
+@@ -97,6 +103,61 @@ class MOSSImageDenoisingStage(DenoisingStage):
+             ],
+         )
+ 
++    def _can_pair_cfg(self, model, x, batch, policy, args):
++        if (
++            type(model) is not MOSSImageTransformer
++            or batch.sampling_params.quality != "lossless"
++            or self._has_extra_slg(batch.sampling_params)
++            or type(policy) is not CFGPolicy
++            or len(policy.branches) != 2
++            or not x.is_cuda
++            or torch.version.hip is not None
++            or x.dtype != torch.bfloat16
++            or x.shape[0] != 1
++            or not torch.is_inference_mode_enabled()
++            or args.num_gpus != 1
++            or args.enable_cfg_parallel
++            or args.enable_breakable_cuda_graph
++            or args.enable_torch_compile
++            or args.use_fsdp_inference
++            or args.lora_path
++            or args.lora_paths
++            or batch.sampling_params.lora
++            or not args.disable_autocast
++            or model._sequence_parallel
++            or is_layerwise_offloaded_module(model)
++            or self._cache_dit_enabled
++            or batch.enable_teacache
++            or batch.enable_spectrum
++            or self._step_precision is not None
++        ):
++            return False
++        pos, neg = policy.branches
++        if (
++            not pos.is_conditional
++            or neg.is_conditional
++            or pos.kwargs.get("skip_layers")
++        ):
++            return False
++        rows = 0
++        for branch in policy.branches:
++            cond = branch.kwargs.get("prepared_conditioning")
++            if (
++                type(branch) is not CFGBranch
++                or branch.kwargs.get("fuse_qkv") is not False
++                or cond is None
++                or cond.spatial_shape != x.shape[-2:]
++                or cond.batch_size != 1
++                or len(cond.groups) != 1
++                or cond.groups[0].indices is not None
++            ):
++                return False
++            rows += x.shape[-2] * x.shape[-1] + cond.groups[0].text.shape[1]
++        # Allow for both residual streams and the larger BF16 packed FFN.
++        return self._batched_cfg_fits(
++            2 * rows * (8 * model.config.dim + 4 * model.config.ffn_dim)
++        )
++
+     def _predict_noise_with_cfg(
+         self,
+         current_model,
+@@ -119,6 +180,37 @@ class MOSSImageDenoisingStage(DenoisingStage):
+         )
+         uncond_layers = resolve_uncond_skip_layers(params) if active else ()
+         cfg_policy = self._with_uncond_skip_layers(cfg_policy, uncond_layers)
++        if not (cfg_gate_state and cfg_gate_state["active"]) and self._can_pair_cfg(
++            current_model, latent_model_input, batch, cfg_policy, server_args
++        ):
++            config = server_args.pipeline_config
++            pos, neg = cfg_policy.branches
++            pos.configure_batch(batch)
++            with set_forward_context(
++                current_timestep=timestep_index,
++                attn_metadata=attn_metadata,
++                forward_batch=batch,
++                quality=params.quality,
++            ):
++                pair = self._predict_noise(
++                    current_model=current_model,
++                    latent_model_input=latent_model_input,
++                    timestep=timestep,
++                    target_dtype=target_dtype,
++                    guidance=guidance,
++                    **pos.kwargs,
++                    uncond_conditioning=neg.kwargs["prepared_conditioning"],
++                    uncond_skip_layers=uncond_layers,
++                )
++            neg.configure_batch(batch)
++            return cfg_policy.combine(
++                [config.slice_noise_pred(pred, latents) for pred in pair],
++                batch,
++                config.get_classifier_free_guidance_scale(
++                    batch, current_guidance_scale
++                ),
++                config,
++            )
+         # A cached CFG delta represents the old branch topology. Keep the
+         # reference's actual forwards when guidance changes within a request.
+         if self._has_dynamic_guidance(params):
+diff --git a/python/sglang/multimodal_gen/test/unit/test_moss_image.py b/python/sglang/multimodal_gen/test/unit/test_moss_image.py
+index de0bcc4445816271e943fd82eb03d3bd01e3a9c6..6a86bcb3d079fa115a10ee1d1ef8e833e4cb4444 100644
+--- a/python/sglang/multimodal_gen/test/unit/test_moss_image.py
++++ b/python/sglang/multimodal_gen/test/unit/test_moss_image.py
+@@ -522,6 +522,60 @@ def test_prepared_conditioning_matches_steps_and_requests(
+             assert all(torch.equal(a, b) for a, b in zip(saved, current))
+ 
+ 
++@pytest.mark.parametrize("skip", [(), (1,), (0,), (0, 1)])
++def test_cfg_ffn_preserves_branch_lengths_and_skips(small_model, skip):
++    model = small_model.to(torch.bfloat16)
++    torch.manual_seed(0)
++    latent = torch.randn(1, 8, 2, 3, dtype=torch.bfloat16)
++    texts = [torch.randn(1, n, 32, dtype=torch.bfloat16) for n in (4, 2)]
++    with torch.inference_mode(), set_forward_context(0, None):
++        pos, neg = [
++            model.prepare_conditioning(text, None, 2, 3, latent.dtype) for text in texts
++        ]
++        expected = [
++            model(latent, 938.0, texts[0], prepared_conditioning=pos),
++            model(latent, 938.0, texts[1], prepared_conditioning=neg, skip_layers=skip),
++        ]
++        seen = []
++        handles = []
++
++        def track(module, index, name):
++            def record(_module, args):
++                seen.append((index, name, args[0].shape[1]))
++
++            handles.append(module.register_forward_pre_hook(record))
++
++        for index, layer in enumerate(model.layers):
++            track(layer.attention, index, "attention")
++            for name in ("ffn_up_gate", "ffn_down"):
++                track(layer.proj[name], index, name)
++        try:
++            actual = model(
++                latent,
++                938.0,
++                texts[0],
++                prepared_conditioning=pos,
++                uncond_conditioning=neg,
++                uncond_skip_layers=skip,
++            )
++        finally:
++            for handle in handles:
++                handle.remove()
++        for a, b in zip(actual, expected, strict=True):
++            torch.testing.assert_close(a, b, atol=0, rtol=0)
++        calls = []
++        for index in range(2):
++            calls.append((index, "attention", 10))
++            if index not in skip:
++                calls.append((index, "attention", 8))
++            for name in ("ffn_up_gate", "ffn_down"):
++                calls.append((index, name, 10 if index in skip else 18))
++        assert seen == calls
++        assert torch.equal(
++            model(latent, 938.0, texts[0], prepared_conditioning=pos), expected[0]
++        )
++
++
+ def test_graph_inputs_refresh_prepared_conditioning(small_model):
+     def prepare(mask, height=2, width=3):
+         with torch.no_grad(), set_forward_context(0, None):
