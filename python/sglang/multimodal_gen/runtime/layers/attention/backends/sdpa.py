@@ -854,6 +854,28 @@ class DynamicCudnnSDPAImpl(SDPAImpl):
     def supports_asymmetric_varlen(self) -> bool:
         return self.fa_impl.supports_asymmetric_varlen
 
+    def prefers_dense_qkv(
+        self,
+        query: torch.Tensor,
+        key: torch.Tensor,
+        value: torch.Tensor,
+    ) -> bool:
+        """Whether 3D ``[T, H, D]`` or 4D ``[B, S, H, D]`` Q/K/V will route to
+        FlashInfer CuTe-DSL."""
+        if (
+            query.device.type != "cuda"
+            or torch.version.hip is not None
+            or query.ndim not in (3, 4)
+            or key.ndim != query.ndim
+            or value.ndim != query.ndim
+        ):
+            return False
+        if query.ndim == 3:
+            query = query.unsqueeze(0)
+            key = key.unsqueeze(0)
+            value = value.unsqueeze(0)
+        return self._use_flashinfer_cute_dsl(query, key, value)
+
     def forward_varlen(
         self,
         query: torch.Tensor,

@@ -721,6 +721,38 @@ class FlashInferCuteDSLImpl(AttentionImpl):
             return out
         return result
 
+    def prefers_dense_qkv(
+        self,
+        query: torch.Tensor,
+        key: torch.Tensor,
+        value: torch.Tensor,
+    ) -> bool:
+        """Whether 3D ``[T, H, D]`` or 4D ``[B, S, H, D]`` Q/K/V will execute
+        on FlashInfer CuTe-DSL (which requires dense contiguous NHD buffers)."""
+        if (
+            query.device.type != "cuda"
+            or torch.version.hip is not None
+            or query.ndim not in (3, 4)
+            or key.ndim != query.ndim
+            or value.ndim != query.ndim
+        ):
+            return False
+        if query.ndim == 4:
+            sq, num_heads = query.shape[1], query.shape[2]
+            skv, num_kv_heads = key.shape[1], key.shape[2]
+        else:
+            sq, num_heads = query.shape[0], query.shape[1]
+            skv, num_kv_heads = key.shape[0], key.shape[1]
+        return not self._should_fallback_to_cudnn(
+            query,
+            key,
+            value,
+            sq=sq,
+            skv=skv,
+            num_heads=num_heads,
+            num_kv_heads=num_kv_heads,
+        )
+
     def forward(
         self,
         query: torch.Tensor,

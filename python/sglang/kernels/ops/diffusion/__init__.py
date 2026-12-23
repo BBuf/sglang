@@ -209,6 +209,8 @@ _EXPORTS: dict[str, str] = {
     "can_use_qknorm_complex_rope_cuda": "rope.qknorm_complex_rope_jit",
     "qknorm_complex_rope_cuda": "rope.qknorm_complex_rope_jit",
     "qknorm_complex_rope_pack_": "rope.qknorm_complex_rope_jit",
+    "can_use_fused_rmsnorm_interleaved_rope_qkv": "rope.rmsnorm_interleaved_rope_qkv_cutedsl",
+    "fused_rmsnorm_interleaved_rope_qkv": "rope.rmsnorm_interleaved_rope_qkv_cutedsl",
     # Tensor layout transformations fused with downstream quantization
     "try_flux2_token_cat_fp8": "sglang.kernels.kda_kernels.flux2_token_cat_fp8_triton",
     # Activation-function fusions
@@ -492,6 +494,11 @@ _register(
     KernelBackend.CUTE_DSL,
     spec.CUDA_SM90_PLUS,
     op="fused_rmsnorm_interleaved_rope",
+)
+_register(
+    "fused_rmsnorm_interleaved_rope_qkv",
+    KernelBackend.CUTE_DSL,
+    spec.CUDA_SM90_PLUS,
 )
 _register(
     "vsa_block_sparse_sm100",

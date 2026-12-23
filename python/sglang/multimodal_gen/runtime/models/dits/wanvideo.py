@@ -100,8 +100,10 @@ _is_cuda = current_platform.is_cuda()
 if _is_cuda:
     from sglang.kernels.ops.diffusion import (
         can_use_fused_rmsnorm_interleaved_rope,
+        can_use_fused_rmsnorm_interleaved_rope_qkv,
         fused_rmsnorm_interleaved_rope_,
         fused_rmsnorm_interleaved_rope_into_blocks,
+        fused_rmsnorm_interleaved_rope_qkv,
         rmsnorm_interleaved_rope_block_cols,
     )
 
@@ -1217,14 +1219,32 @@ class WanTransformerBlock(nn.Module):
         qk_norms = ((query, self.norm_q), (key, self.norm_k))
         roped = self._fuses_qk_norm_rope(query, key, rope_cos_sin_cache)
         if roped:
-            for x, norm in qk_norms:
-                fused_rmsnorm_interleaved_rope_(
-                    x.view(-1, x.shape[-1]),
-                    norm.weight,
+            if self._prefers_dense_qkv_norm_rope(
+                query, key, value, local_heads, rope_cos_sin_cache
+            ):
+                q_out, k_out, v_out = fused_rmsnorm_interleaved_rope_qkv(
+                    query.view(-1, query.shape[-1]),
+                    key.view(-1, key.shape[-1]),
+                    value.view(-1, value.shape[-1]),
+                    self.norm_q.weight,
+                    self.norm_k.weight,
                     rope_cos_sin_cache,
-                    norm.variance_epsilon,
+                    self.norm_q.variance_epsilon,
+                    self.norm_k.variance_epsilon,
                     self.dim_head,
                 )
+                query = q_out.view(query.shape)
+                key = k_out.view(key.shape)
+                value = v_out.view(value.shape)
+            else:
+                for x, norm in qk_norms:
+                    fused_rmsnorm_interleaved_rope_(
+                        x.view(-1, x.shape[-1]),
+                        norm.weight,
+                        rope_cos_sin_cache,
+                        norm.variance_epsilon,
+                        self.dim_head,
+                    )
         else:
             if self.norm_q is not None:
                 query = (
@@ -1243,6 +1263,52 @@ class WanTransformerBlock(nn.Module):
             for tensor in (query, key, value)
         )
         return query, key, value, roped
+
+    def _prefers_dense_qkv_norm_rope(
+        self,
+        query: torch.Tensor,
+        key: torch.Tensor,
+        value: torch.Tensor,
+        local_heads: int,
+        rope_cos_sin_cache: torch.Tensor | None,
+    ) -> bool:
+        """Whether to emit contiguous dense Q/K/V in one launch out of strided packed
+        QKV (eliminating strided write-back and the backend's 3x dense copy)."""
+        if (
+            rope_cos_sin_cache is None
+            or query.is_contiguous()
+            or self.use_offline_qk_rotation
+            or type(self.attn1) is not USPAttention
+            or (not self.attn1.skip_sequence_parallel and get_sp_world_size() > 1)
+        ):
+            return False
+        attn_impl = getattr(self.attn1, "attn_impl", None)
+        prefers_dense = getattr(attn_impl, "prefers_dense_qkv", None)
+        if prefers_dense is None:
+            return False
+        if (
+            query.shape != key.shape
+            or query.shape != value.shape
+            or value.stride() != query.stride()
+        ):
+            return False
+        q_3d = query.squeeze(1)
+        if q_3d.ndim != 3:
+            return False
+        q_4d = q_3d.unflatten(2, (local_heads, self.dim_head))
+        k_4d = key.squeeze(1).unflatten(2, (local_heads, self.dim_head))
+        v_4d = value.squeeze(1).unflatten(2, (local_heads, self.dim_head))
+        if not prefers_dense(q_4d, k_4d, v_4d):
+            return False
+        return can_use_fused_rmsnorm_interleaved_rope_qkv(
+            query.view(-1, query.shape[-1]),
+            key.view(-1, key.shape[-1]),
+            value.view(-1, value.shape[-1]),
+            self.norm_q.weight,
+            self.norm_k.weight,
+            rope_cos_sin_cache,
+            self.dim_head,
+        )
 
     def _cross_and_ffn(
         self,
