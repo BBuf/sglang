@@ -647,6 +647,7 @@ def attention_block_forward(self, x, rows: tuple[int, int] | None = None):
         q = q[:, :, first * width : (first + height) * width]
         identity = identity[..., first : first + height, :]
 
+    gate = getattr(self, "_sgl_gate", None)
     if getattr(self, "_sgl_math_sdpa", False) and q.dtype == torch.float32:
         # The math SDPA backend's ops minus ``_safe_softmax``'s fully-masked-row
         # fixup (no mask here, so bit-identical), which on gfx1250 is a slow
@@ -655,7 +656,18 @@ def attention_block_forward(self, x, rows: tuple[int, int] | None = None):
         attn = torch.matmul(q * s, k.transpose(-2, -1) * s)
         x = torch.matmul(torch.softmax(attn, dim=-1), v)
     else:
-        x = torch.nn.functional.scaled_dot_product_attention(q, k, v)
+        tiled = None
+        if gate is not None and gate.enabled and not torch.compiler.is_compiling():
+            from sglang.kernels.ops.diffusion.attention.wan_vae_attn import (
+                try_wan_vae_tiled_attention,
+            )
+
+            tiled = try_wan_vae_tiled_attention(q, k, v)
+        x = (
+            tiled
+            if tiled is not None
+            else torch.nn.functional.scaled_dot_product_attention(q, k, v)
+        )
 
     x = (
         x.squeeze(1)
@@ -670,7 +682,6 @@ def attention_block_forward(self, x, rows: tuple[int, int] | None = None):
     x = x.view(batch_size, num_frames, channels, height, width)
     x = x.permute(0, 2, 1, 3, 4)
 
-    gate = getattr(self, "_sgl_gate", None)
     if gate is not None and gate.enabled and not torch.compiler.is_compiling():
         # ``identity`` carries the decoder's channels_last_3d layout; putting
         # it first lets the sum inherit that layout so the next block's fused
