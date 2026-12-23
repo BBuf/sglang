@@ -691,6 +691,29 @@ class LTXVideoDownsampler3d(nn.Module):
         return hidden_states
 
 
+if current_platform.is_cuda():
+    try:
+        from sglang.kernels.ops.diffusion.norm.ltx2_vae_upsample_jit import (
+            can_use_ltx2_vae_upsample_ndhwc,
+            ltx2_vae_upsample_ndhwc,
+        )
+    except ImportError:  # pragma: no cover
+        ltx2_vae_upsample_ndhwc = None
+        can_use_ltx2_vae_upsample_ndhwc = None
+else:
+    ltx2_vae_upsample_ndhwc = None
+    can_use_ltx2_vae_upsample_ndhwc = None
+
+from sglang.multimodal_gen.runtime.models.vaes.fast_path_gate import (
+    VaeFastPathGate,
+    register_vae_fast_path_gate,
+)
+
+_UPSAMPLE_FUSION = BitExactFusionGate(
+    "LTX video VAE depth-to-space upsample", per_signature=True
+)
+
+
 # Like LTX 1.0 LTXVideoUpsampler3d, but uses new causal Conv3d
 class LTXVideoUpsampler3d(nn.Module):
     def __init__(
@@ -706,6 +729,7 @@ class LTXVideoUpsampler3d(nn.Module):
         self.stride = stride if isinstance(stride, tuple) else (stride, stride, stride)
         self.residual = residual
         self.upscale_factor = upscale_factor
+        self._sgl_gate: Optional[VaeFastPathGate] = None
 
         out_channels = (
             in_channels * stride[0] * stride[1] * stride[2]
@@ -719,29 +743,33 @@ class LTXVideoUpsampler3d(nn.Module):
             spatial_padding_mode=spatial_padding_mode,
         )
 
-    def forward(
+    def _eager_depth_to_space(
         self,
-        hidden_states: torch.Tensor,
-        causal: bool = True,
-        conv_cache: Optional[dict] = None,
-        cache_key: Optional[str] = None,
+        conv_out: torch.Tensor,
+        res_in: Optional[torch.Tensor],
+        trim_start: int,
     ) -> torch.Tensor:
-        batch_size, num_channels, num_frames, height, width = hidden_states.shape
+        batch_size, _, num_frames, height, width = conv_out.shape
+        hidden_states = conv_out.reshape(
+            batch_size,
+            -1,
+            self.stride[0],
+            self.stride[1],
+            self.stride[2],
+            num_frames,
+            height,
+            width,
+        )
+        hidden_states = (
+            hidden_states.permute(0, 1, 5, 2, 6, 3, 7, 4)
+            .flatten(6, 7)
+            .flatten(4, 5)
+            .flatten(2, 3)
+        )
+        hidden_states = hidden_states[:, :, trim_start:]
 
-        # The temporal pixel-shuffle expands 1 latent frame -> stride[0] sample
-        # frames, then drops the first (stride[0]-1) frames as the causal "anchor".
-        # Under chunking that drop must happen ONLY at the true clip start, else a
-        # frame is lost at every chunk boundary. trim_start is read once and applied
-        # to BOTH the residual and shuffle branches (mirrors the reference).
-        trim_start = self.stride[0] - 1
-        if conv_cache is not None and cache_key is not None:
-            if conv_cache.get(f"{cache_key}.trim_applied", False):
-                trim_start = 0
-            else:
-                conv_cache[f"{cache_key}.trim_applied"] = True
-
-        if self.residual:
-            residual = hidden_states.reshape(
+        if res_in is not None:
+            residual = res_in.reshape(
                 batch_size,
                 -1,
                 self.stride[0],
@@ -762,32 +790,58 @@ class LTXVideoUpsampler3d(nn.Module):
             ) // self.upscale_factor
             residual = residual.repeat(1, repeats, 1, 1, 1)
             residual = residual[:, :, trim_start:]
-
-        hidden_states = self.conv(
-            hidden_states, causal=causal, conv_cache=conv_cache, cache_key=cache_key
-        )
-        hidden_states = hidden_states.reshape(
-            batch_size,
-            -1,
-            self.stride[0],
-            self.stride[1],
-            self.stride[2],
-            num_frames,
-            height,
-            width,
-        )
-        hidden_states = (
-            hidden_states.permute(0, 1, 5, 2, 6, 3, 7, 4)
-            .flatten(6, 7)
-            .flatten(4, 5)
-            .flatten(2, 3)
-        )
-        hidden_states = hidden_states[:, :, trim_start:]
-
-        if self.residual:
             hidden_states = hidden_states + residual
 
         return hidden_states
+
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        causal: bool = True,
+        conv_cache: Optional[dict] = None,
+        cache_key: Optional[str] = None,
+    ) -> torch.Tensor:
+        # The temporal pixel-shuffle expands 1 latent frame -> stride[0] sample
+        # frames, then drops the first (stride[0]-1) frames as the causal "anchor".
+        # Under chunking that drop must happen ONLY at the true clip start, else a
+        # frame is lost at every chunk boundary. trim_start is read once and applied
+        # to BOTH the residual and shuffle branches (mirrors the reference).
+        trim_start = self.stride[0] - 1
+        if conv_cache is not None and cache_key is not None:
+            if conv_cache.get(f"{cache_key}.trim_applied", False):
+                trim_start = 0
+            else:
+                conv_cache[f"{cache_key}.trim_applied"] = True
+
+        res_in = hidden_states if self.residual else None
+        conv_out = self.conv(
+            hidden_states, causal=causal, conv_cache=conv_cache, cache_key=cache_key
+        )
+
+        if (
+            (self._sgl_gate is None or self._sgl_gate.enabled)
+            and ltx2_vae_upsample_ndhwc is not None
+            and can_use_ltx2_vae_upsample_ndhwc(
+                conv_out, res_in, self.stride, self.upscale_factor, trim_start
+            )
+        ):
+            sig = (conv_out.dtype, self.stride, self.residual, self.upscale_factor)
+            if _UPSAMPLE_FUSION.can_attempt(sig):
+                try:
+                    fused = ltx2_vae_upsample_ndhwc(
+                        conv_out, res_in, self.stride, trim_start
+                    )
+                except Exception as exc:
+                    _UPSAMPLE_FUSION.on_exception(exc, logger=logger)
+                else:
+                    if _UPSAMPLE_FUSION.is_verified(sig):
+                        return fused
+                    ref = self._eager_depth_to_space(conv_out, res_in, trim_start)
+                    return _UPSAMPLE_FUSION.accept_or_fallback(
+                        fused, ref, sig=sig, logger=logger
+                    )
+
+        return self._eager_depth_to_space(conv_out, res_in, trim_start)
 
 
 class LTX23PerChannelStatistics(nn.Module):
@@ -1939,6 +1993,15 @@ class AutoencoderKLLTX2Video(ParallelTiledVAE):
         if can_install_spatial_shard_parallel_decode(self.config):
             _enable_ltx_decoder_spatial_parallel(self.decoder)
             self._spatial_parallel_decode_enabled = True
+
+        # NDHWC upsampling is bit-exact per module but keeps channels_last_3d
+        # into the following ResNet norm, changing fp32 reduction order under
+        # autocast; gate it on VaeFastPathGate so quality="exact" stays bit-exact.
+        self._upsample_fast_path_gate = VaeFastPathGate()
+        for module in self.decoder.modules():
+            if isinstance(module, LTXVideoUpsampler3d):
+                module._sgl_gate = self._upsample_fast_path_gate
+        register_vae_fast_path_gate(self, self._upsample_fast_path_gate)
 
         # When decoding a batch of video latents at a time, one can save memory by slicing across the batch dimension
         # to perform decoding of a single video latent at a time.
