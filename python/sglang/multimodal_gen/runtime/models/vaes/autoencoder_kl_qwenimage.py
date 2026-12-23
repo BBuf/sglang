@@ -454,7 +454,22 @@ class QwenImageAttentionBlock(nn.Module):
         q, k, v = qkv.chunk(3, dim=-1)
 
         # apply attention
-        x = F.scaled_dot_product_attention(q, k, v)
+        gate = getattr(self, "_sgl_gate", None)
+        fast_path = (
+            gate is not None and gate.enabled and not torch.compiler.is_compiling()
+        )
+        attn_out = None
+        if fast_path:
+            from sglang.kernels.ops.diffusion.attention.qwen_vae_attn import (
+                try_qwen_vae_tiled_attention,
+            )
+
+            attn_out = try_qwen_vae_tiled_attention(q, k, v)
+        x = (
+            attn_out
+            if attn_out is not None
+            else F.scaled_dot_product_attention(q, k, v)
+        )
 
         x = (
             x.squeeze(1)
@@ -469,8 +484,7 @@ class QwenImageAttentionBlock(nn.Module):
         x = x.view(batch_size, time, channels, height, width)
         x = x.permute(0, 2, 1, 3, 4)
 
-        gate = getattr(self, "_sgl_gate", None)
-        if gate is not None and gate.enabled and not torch.compiler.is_compiling():
+        if fast_path:
             # ``identity`` carries the decoder's channels_last_3d layout;
             # putting it first makes the sum inherit that layout so the next
             # block's fused RMSNorm+SiLU applies. The add is commutative, but
