@@ -300,3 +300,61 @@ def test_fold_guards_and_fallback_paths():
             assert not gate.enabled
             _ = fused_cuda(x_grad.detach())
         assert fused_cuda._sgl_folded is None
+
+
+@requires_cuda
+@torch.no_grad()
+def test_non_sm90_spatial_parallel_fp32_cout96_fallback_skips_halo_exchange(
+    monkeypatch,
+):
+    """Non-SM90 SpatialParallel FP32 Cout=96 fallback must pass unpadded x to super().forward."""
+    torch.manual_seed(7)
+    n, cin, cout, h_local, w = 2, 192, 96, 15, 24
+    x = torch.randn(n, cin, h_local, w, device="cuda", dtype=torch.float32).to(
+        memory_format=torch.channels_last
+    )
+    conv_ref = nn.Conv2d(cin, cout, 3, padding=1).cuda().eval()
+
+    fake_group = SimpleNamespace(rank_in_group=0, world_size=2)
+    sp_conv = SpatialParallelConv2d(
+        cin, cout, 3, padding=1, parallel_group=fake_group
+    ).cuda()
+    sp_conv.weight.data.copy_(conv_ref.weight.data)
+    sp_conv.bias.data.copy_(conv_ref.bias.data)
+    sp_conv.eval()
+
+    monkeypatch.setattr(
+        wan_vae_cuda_opt, "spatial_parallel_decode_disabled", lambda: False
+    )
+
+    gate = VaeFastPathGate()
+    gate.enabled = True
+    fused = FusedWanUpsample2xConv(
+        nn.Sequential(
+            GatedChannelsLastUpsample(
+                WanUpsample(scale_factor=(2.0, 2.0), mode="nearest-exact"), gate
+            ),
+            sp_conv,
+        ),
+        gate,
+    )
+
+    seen_shapes: list[tuple[int, ...]] = []
+
+    def _mock_sp_forward(inp):
+        seen_shapes.append(tuple(inp.shape))
+        return F.conv2d(inp, sp_conv.weight, sp_conv.bias, padding=1)
+
+    def _forbid_halo(*args, **kwargs):
+        raise AssertionError("halo_exchange must not run before non-SM90 fallback")
+
+    monkeypatch.setattr(sp_conv, "forward", _mock_sp_forward)
+    monkeypatch.setattr(wan_vae_cuda_opt, "halo_exchange", _forbid_halo)
+    monkeypatch.setattr(
+        torch.cuda, "get_device_capability", lambda device=None: (10, 3)
+    )
+
+    out = fused(x)
+    assert seen_shapes == [(n, cin, h_local * 2, w * 2)]
+    assert out.shape == (n, cout, h_local * 2, w * 2)
+    assert fused._sgl_folded is None

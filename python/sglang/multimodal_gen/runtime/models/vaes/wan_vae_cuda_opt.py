@@ -252,7 +252,22 @@ class FusedWanUpsample2xConv(nn.Sequential):
         ):
             return super().forward(x)
 
+        x_orig = x
         x, is_cl = _canonicalize_nhwc_strides(x)
+
+        # On Hopper SM90, cuDNN's FP32 ConvTranspose2d for Cout=96 falls back to
+        # a slower non-128-aligned engine; padding Cout 96->128 and slicing in a
+        # single coalesced NHWC bias epilogue is ~2x faster. Check SM90 and NHWC
+        # layout BEFORE halo_exchange so non-SM90 / NCHW fallbacks skip P2P and
+        # hand the unpadded shard x_orig into super().forward.
+        is_sm90 = torch.cuda.get_device_capability(x.device) == (9, 0)
+        if x.dtype == torch.float32 and conv.out_channels == 96:
+            is_nhwc_like = is_cl or (x.shape[1] > 1 and x.stride(1) == 1)
+            if not (is_sm90 and is_nhwc_like):
+                return super().forward(x_orig)
+            pad_output = True
+        else:
+            pad_output = False
 
         if (
             type(conv) is SpatialParallelConv2d
@@ -267,23 +282,14 @@ class FusedWanUpsample2xConv(nn.Sequential):
                 height_pad_mode="zeros",
                 parallel_group=conv.parallel_group,
             )
-            if is_cl:
-                x, is_cl = _canonicalize_nhwc_strides(x)
+            x, is_cl = _canonicalize_nhwc_strides(x)
+            if pad_output and not is_cl:
+                return super().forward(x_orig)
             conv_padding = (3, 1)
         else:
+            if pad_output and not is_cl:
+                return super().forward(x_orig)
             conv_padding = (1, 1)
-
-        # On Hopper SM90, cuDNN's FP32 ConvTranspose2d for Cout=96 falls back to
-        # a slower non-128-aligned engine; padding Cout 96->128 and slicing in a
-        # single coalesced NHWC bias epilogue is ~2x faster. Skip unverified
-        # non-SM90 FP32 Cout=96 rather than risking the unpadded slow engine.
-        is_sm90 = torch.cuda.get_device_capability(x.device) == (9, 0)
-        if x.dtype == torch.float32 and conv.out_channels == 96:
-            if not (is_sm90 and is_cl):
-                return super().forward(x)
-            pad_output = True
-        else:
-            pad_output = False
         folded = folded_upsample_weight(
             self,
             conv,
