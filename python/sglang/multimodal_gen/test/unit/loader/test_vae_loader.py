@@ -21,6 +21,8 @@ from sglang.multimodal_gen.configs.pipeline_configs.qwen_image import (
 from sglang.multimodal_gen.configs.pipeline_configs.wan import (
     FastWan2_2_TI2V_5B_Config,
     Wan2_2_I2V_A14B_Config,
+    Wan2_2_T2V_A14B_Config,
+    Wan2_2_TI2V_5B_Config,
     WanT2V480PConfig,
 )
 from sglang.multimodal_gen.runtime.loader.component_loaders import (
@@ -897,6 +899,15 @@ class TestVAELoader(unittest.TestCase):
             (Cosmos3Config, 1, "speed", True, 140, None, False),
             (fast, 1, "speed", True, 140, False, False),
             (Cosmos3Config, 2, "speed", False, 96, True, True),
+            # Strip-chunked FP32 F(2,3) Winograd auto-enables on Hopper for Wan 2.2
+            (Wan2_2_T2V_A14B_Config, 2, "speed", True, 140, None, True),
+            (Wan2_2_T2V_A14B_Config, 2, "speed", True, 80, None, True),
+            (Wan2_2_T2V_A14B_Config, 1, "auto", True, 140, None, True),
+            (Wan2_2_T2V_A14B_Config, 2, "memory", True, 140, None, False),
+            (Wan2_2_T2V_A14B_Config, 2, "speed", False, 180, None, False),
+            (Wan2_2_T2V_A14B_Config, 2, "speed", True, 140, False, False),
+            (Wan2_2_I2V_A14B_Config, 2, "speed", True, 140, None, True),
+            (Wan2_2_TI2V_5B_Config, 1, "speed", True, 140, None, True),
         )
         for config, gpus, mode, hopper, gib, override, expected in cases:
             args = _FakeServerArgs(config(), gpus)

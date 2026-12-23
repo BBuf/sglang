@@ -10,7 +10,12 @@ import torch.nn as nn
 from sglang.multimodal_gen.configs.sample.sampling_params import quality_allows
 
 # Decode can also run on a streaming worker. Missing scope must be exact.
+_allow_lossless = ContextVar("vae_allow_lossless", default=False)
 _allow_approximate = ContextVar("vae_allow_approximate", default=False)
+
+
+def lossless_decode_enabled() -> bool:
+    return _allow_lossless.get()
 
 
 def approximate_decode_enabled() -> bool:
@@ -19,13 +24,16 @@ def approximate_decode_enabled() -> bool:
 
 @contextmanager
 def use_vae_decode_quality(vae: nn.Module, quality: str):
+    lossless = quality_allows(quality, "lossless")
     high = quality_allows(quality, "high")
-    token = _allow_approximate.set(high)
+    lossless_token = _allow_lossless.set(lossless)
+    approx_token = _allow_approximate.set(high)
     try:
-        with use_vae_fast_path(vae, quality_allows(quality, "lossless"), high=high):
+        with use_vae_fast_path(vae, lossless, high=high):
             yield
     finally:
-        _allow_approximate.reset(token)
+        _allow_approximate.reset(approx_token)
+        _allow_lossless.reset(lossless_token)
 
 
 class VaeFastPathGate:

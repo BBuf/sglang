@@ -1,17 +1,23 @@
 import contextvars
 import math
 from contextlib import contextmanager
+from functools import partial
 
 import torch
 import torch.distributed as dist
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.distributed.tensor import DTensor
 
 from sglang.multimodal_gen.runtime.distributed.group_coordinator import GroupCoordinator
 from sglang.multimodal_gen.runtime.distributed.parallel_state import (
     get_decode_parallel_group_coordinator,
     get_decode_parallel_rank,
     get_decode_parallel_world_size,
+)
+from sglang.multimodal_gen.runtime.models.vaes.fast_path_gate import (
+    approximate_decode_enabled,
+    lossless_decode_enabled,
 )
 from sglang.multimodal_gen.runtime.platforms import current_platform
 from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
@@ -736,6 +742,62 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
         self._halo_conv_forward = None
         self.parallel_group = parallel_group
         self.rank, self.world_size = _parallel_rank_and_world_size(parallel_group)
+        self._use_winograd = False
+
+    def _apply(self, fn, recurse=True):
+        getattr(self.weight, "_winograd_weights", {}).clear()
+        return super()._apply(fn, recurse=recurse)
+
+    def _load_from_state_dict(self, *args, **kwargs):
+        getattr(self.weight, "_winograd_weights", {}).clear()
+        return super()._load_from_state_dict(*args, **kwargs)
+
+    @staticmethod
+    def _load_winograd_weight(loader, param, loaded_weight, *args, **kwargs):
+        getattr(param, "_winograd_weights", {}).clear()
+        if callable(loader):
+            return loader(param, loaded_weight, *args, **kwargs)
+        if param.shape != loaded_weight.shape:
+            raise ValueError(
+                f"Shape mismatch for weight: model={param.shape}, loaded={loaded_weight.shape}"
+            )
+        param.data.copy_(loaded_weight)
+
+    def _winograd_cache(self):
+        weight = self.weight
+        if not (
+            self._use_winograd
+            and not getattr(weight, "_sglang_layerwise_offloaded", False)
+            and torch.version.cuda is not None
+            and weight.is_cuda
+            and not isinstance(weight, DTensor)
+            and self.stride == self.dilation == (1, 1, 1)
+            and self.groups == 1
+            and self.padding == (0, 0, 0)
+            and not torch.is_grad_enabled()
+        ):
+            return None
+        if weight.dtype == torch.float32:
+            if not (
+                lossless_decode_enabled()
+                and torch.backends.cudnn.allow_tf32
+                and weight.ndim == 5
+                and weight.shape[2:] == (3, 3, 3)
+                and min(weight.size(0), weight.size(1)) >= 96
+            ):
+                return None
+        elif weight.dtype == torch.bfloat16:
+            if not approximate_decode_enabled():
+                return None
+        else:
+            return None
+        if not hasattr(weight, "_winograd_weights"):
+            weight.weight_loader = partial(
+                self._load_winograd_weight,
+                getattr(weight, "weight_loader", None),
+            )
+            weight._winograd_weights = {}
+        return weight._winograd_weights
 
     def _pads_halo_in_place(self, x, cache_x) -> bool:
         """whether one pass can build the conv input, halo rows included"""
@@ -760,7 +822,7 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
             )
         )
 
-    def forward(self, x, cache_x=None):
+    def forward(self, x, cache_x=None, *, residual=None):
         padding = list(self._padding)
         if spatial_parallel_decode_disabled():
             padding[2] = self.height_pad_top
@@ -779,14 +841,28 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
                     self._halo_recv_bottom_buf,
                     self.parallel_group,
                 )
-                return super().forward(x_padded)
+                weights = self._winograd_cache()
+                if weights is not None:
+                    from sglang.kernels.ops.diffusion import try_winograd_conv3d
+
+                    out = try_winograd_conv3d(
+                        x_padded,
+                        self.weight,
+                        weights,
+                        bias=self.bias,
+                        residual=residual,
+                    )
+                    if out is not None:
+                        return out
+                out = super().forward(x_padded)
+                return out if residual is None else out + residual
             padding = list(self._padding)
         x = causal_conv3d_cat_pad(x, cache_x, padding)
         x = x if current_platform.is_amp_supported() else x.to(self.weight.dtype)
 
         if spatial_parallel_decode_disabled():
             x = _match_conv3d_input_format(x, self.weight)
-            return F.conv3d(
+            out = F.conv3d(
                 x,
                 self.weight,
                 self.bias,
@@ -795,6 +871,7 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
                 self.dilation,
                 self.groups,
             )
+            return out if residual is None else out + residual
 
         # Bind ``super().forward`` lazily: doing it unconditionally costs two
         # extra Dynamo frames per conv when the ROCm hook is what runs.  The
@@ -805,13 +882,14 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
         else:
             conv_forward = super().forward
 
-        return _spatial_parallel_conv_forward(
+        out = _spatial_parallel_conv_forward(
             self,
             x,
             conv_forward,
             height_pad_mode="zeros",
             match_conv3d_format=True,
         )
+        return out if residual is None else out + residual
 
 
 class SpatialParallelConv3d(nn.Conv3d):

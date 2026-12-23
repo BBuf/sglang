@@ -61,6 +61,7 @@ from sglang.multimodal_gen.runtime.models.vaes.common import (
 )
 from sglang.multimodal_gen.runtime.models.vaes.fast_path_gate import (
     approximate_decode_enabled,
+    lossless_decode_enabled,
 )
 from sglang.multimodal_gen.runtime.models.vaes.resample import AvgDown3D
 from sglang.multimodal_gen.runtime.models.vaes.resample import DupUp3D as DupUp3DBase
@@ -173,17 +174,29 @@ def _run_cached_causal_conv(
         # The Winograd transform can read the two-frame cache and supply
         # spatial padding directly. Unsupported layouts take the path below.
         if conv._padding == (1, 1, 1, 1, 2, 0) and (
-            skip_bias or conv.bias is None or conv_bias_epilogue is not None
+            skip_bias
+            or conv.bias is None
+            or conv.weight.dtype == torch.float32
+            or conv_bias_epilogue is not None
         ):
             weights = conv._winograd_cache()
             if weights is not None:
                 from sglang.kernels.ops.diffusion import try_winograd_conv3d
 
+                fuse_epilogue = conv.weight.dtype == torch.float32
                 pair = try_winograd_conv3d(
-                    x, conv.weight, weights, fuse_cache=True, history=payload
+                    x,
+                    conv.weight,
+                    weights,
+                    fuse_cache=True,
+                    history=payload,
+                    bias=(None if skip_bias else conv.bias) if fuse_epilogue else None,
+                    residual=residual if fuse_epilogue else None,
                 )
                 if pair is not None:
                     out, cache_list[idx] = pair
+                    if fuse_epilogue:
+                        return out
                     return conv._apply_bias_residual(out, residual, skip_bias)
         # The same kernel pass emits the conv input and the compact
         # next-chunk cache (so the conv-input buffer is freed after the conv
@@ -207,6 +220,8 @@ def _run_cached_causal_conv(
         )
     if isinstance(conv, WanCausalConv3d):
         out = conv(x, payload, residual=residual, skip_bias=skip_bias)
+    elif isinstance(conv, SpatialParallelCausalConv3d):
+        out = conv(x, payload, residual=residual)
     else:
         out = conv(x, payload)
         if residual is not None:
@@ -351,27 +366,39 @@ class WanCausalConv3d(nn.Conv3d):
 
     def _winograd_cache(self):
         weight = self.weight
-        if (
+        if not (
             self._use_winograd
-            and approximate_decode_enabled()
             and not getattr(weight, "_sglang_layerwise_offloaded", False)
             and torch.version.cuda is not None
             and weight.is_cuda
-            and weight.dtype == torch.bfloat16
             and not isinstance(weight, DTensor)
             and self.stride == self.dilation == (1, 1, 1)
             and self.groups == 1
             and self.padding == (0, 0, 0)
             and not torch.is_grad_enabled()
         ):
-            if not hasattr(weight, "_winograd_weights"):
-                weight.weight_loader = partial(
-                    self._load_winograd_weight,
-                    getattr(weight, "weight_loader", None),
-                )
-                weight._winograd_weights = {}
-            return weight._winograd_weights
-        return None
+            return None
+        if weight.dtype == torch.float32:
+            if not (
+                lossless_decode_enabled()
+                and torch.backends.cudnn.allow_tf32
+                and weight.ndim == 5
+                and weight.shape[2:] == (3, 3, 3)
+                and min(weight.size(0), weight.size(1)) >= 96
+            ):
+                return None
+        elif weight.dtype == torch.bfloat16:
+            if not approximate_decode_enabled():
+                return None
+        else:
+            return None
+        if not hasattr(weight, "_winograd_weights"):
+            weight.weight_loader = partial(
+                self._load_winograd_weight,
+                getattr(weight, "weight_loader", None),
+            )
+            weight._winograd_weights = {}
+        return weight._winograd_weights
 
     def _conv_forward(self, x, weight, bias):
         if bias is None and not torch.compiler.is_compiling():
@@ -407,6 +434,24 @@ class WanCausalConv3d(nn.Conv3d):
         Falls back to the aten ops with identical arithmetic.
         """
         bias = self.bias
+        if (
+            self.weight.dtype == torch.float32
+            and not torch.compiler.is_compiling()
+            and inp.is_cuda
+        ):
+            cache = self._winograd_cache()
+            if cache is not None:
+                from sglang.kernels.ops.diffusion import try_winograd_conv3d
+
+                out = try_winograd_conv3d(
+                    inp,
+                    self.weight,
+                    cache,
+                    bias=None if skip_bias else bias,
+                    residual=residual,
+                )
+                if out is not None:
+                    return out
         if skip_bias or bias is None:
             out = self._conv_forward(inp, self.weight, None if skip_bias else bias)
             return out if residual is None else out + residual
@@ -620,7 +665,7 @@ def residual_block_forward(self, x):
         feat_cache.set(_feat_cache)
         feat_idx.set(_feat_idx)
     else:
-        if isinstance(self.conv2, WanCausalConv3d):
+        if isinstance(self.conv2, (WanCausalConv3d, SpatialParallelCausalConv3d)):
             x = self.conv2(x, residual=h)
         else:
             x = self.conv2(x) + h
@@ -1839,12 +1884,12 @@ class AutoencoderKLWan(ParallelTiledVAE):
         self._causal_decode_initialized = False
 
     def enable_conv3d_winograd(self) -> None:
-        if not self.config.load_decoder or not self.config.is_residual:
+        if not self.config.load_decoder:
             return
         for block in self.decoder.modules():
             if isinstance(block, WanResidualBlock):
                 for conv in (block.conv1, block.conv2):
-                    if isinstance(conv, WanCausalConv3d):
+                    if isinstance(conv, (WanCausalConv3d, SpatialParallelCausalConv3d)):
                         conv._use_winograd = True
 
     def _should_use_spatial_parallel_decode(self, z: torch.Tensor) -> bool:

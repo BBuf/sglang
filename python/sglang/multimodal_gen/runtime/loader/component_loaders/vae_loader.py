@@ -24,6 +24,9 @@ from sglang.multimodal_gen.configs.pipeline_configs.qwen_image import (
 )
 from sglang.multimodal_gen.configs.pipeline_configs.wan import (
     FastWan2_2_TI2V_5B_Config,
+    Wan2_2_I2V_A14B_Config,
+    Wan2_2_T2V_A14B_Config,
+    Wan2_2_TI2V_5B_Config,
     WanI2V480PConfig,
     WanT2V480PConfig,
 )
@@ -150,12 +153,20 @@ def _convert_conv3d_weights_to_channels_last_3d(
 def _should_enable_vae_conv3d_winograd(server_args: ServerArgs) -> bool:
     if server_args.enable_vae_conv3d_winograd is not None:
         return server_args.enable_vae_conv3d_winograd
-    # Only auto-enable the measured FastWan deployment: Winograd costs extra VRAM.
+    if server_args.performance_mode == "memory" or not current_platform.is_hopper():
+        return False
+    cfg = server_args.pipeline_config
+    # Strip-chunked FP32 F(2,3) Winograd bounds workspace to ~<=1 GiB and
+    # accelerates both 1-GPU and spatial-parallel multi-GPU Wan 2.2 decoders.
+    if isinstance(cfg, (Wan2_2_T2V_A14B_Config, Wan2_2_I2V_A14B_Config)) or (
+        type(cfg) is Wan2_2_TI2V_5B_Config
+    ):
+        return True
+    # Only auto-enable the measured FastWan BF16 deployment: unstripped F(4,3)
+    # Winograd costs extra VRAM.
     return (
-        isinstance(server_args.pipeline_config, FastWan2_2_TI2V_5B_Config)
+        isinstance(cfg, FastWan2_2_TI2V_5B_Config)
         and server_args.num_gpus == 1
-        and server_args.performance_mode != "memory"
-        and current_platform.is_hopper()
         and torch.cuda.get_device_properties(torch.cuda.current_device()).total_memory
         >= 128 * 1024**3
     )
