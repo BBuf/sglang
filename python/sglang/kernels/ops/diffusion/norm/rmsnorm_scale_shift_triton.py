@@ -37,6 +37,11 @@ from sglang.kernels.ops.diffusion.common.partial_sum import (
     load_partial_sum,
     split_partials,
 )
+from sglang.kernels.ops.diffusion.norm.indexed_norm_jit import (
+    can_use_indexed_norm_cuda,
+    indexed_gate_rmsnorm_scale_shift_vec_cuda,
+    rmsnorm_indexed_scale_shift_vec_cuda,
+)
 from sglang.srt.utils.custom_op import register_custom_op
 
 
@@ -361,6 +366,12 @@ def indexed_gate_rmsnorm_scale_shift_(
     ``other`` may be a two-rank row-parallel layer's ``PartialSum``, which the
     kernel adds as it reads."""
     other, peer = split_partials(other)
+    if can_use_indexed_norm_cuda(
+        x, weight, shift, scale, indices, gate=gate, other=other, peer=peer
+    ):
+        return indexed_gate_rmsnorm_scale_shift_vec_cuda(
+            x, gate, other, peer, weight, shift, scale, indices, eps
+        )
     return _indexed_gate_rmsnorm_scale_shift_cuda(
         x, gate, other, peer, weight, shift, scale, indices, eps
     )
@@ -404,6 +415,10 @@ def rmsnorm_indexed_scale_shift(
     """Fused ``rmsnorm(x) * (1 + scale[indices]) + shift[indices]`` over [T, D]
     rows, in fp32 with one rounding: the AdaLN modulation tables are indexed
     per row instead of materialized per token."""
+    if can_use_indexed_norm_cuda(x, weight, shift, scale, indices):
+        return rmsnorm_indexed_scale_shift_vec_cuda(
+            x, weight, shift, scale, indices, eps
+        )
     return _rmsnorm_indexed_scale_shift_cuda(x, weight, shift, scale, indices, eps)
 
 
