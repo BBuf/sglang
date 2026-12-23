@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Optional, Tuple, Union
 
 import torch
@@ -30,8 +31,10 @@ from sglang.multimodal_gen.runtime.layers.parallel_conv import (
     causal_conv3d_cat_pad,
     chunk_height_for_parallel_decode,
     disable_spatial_parallel_decode,
+    fill_halo_rows_,
     gather_and_trim_height,
     gather_height_for_global_op,
+    spatial_parallel_decode_disabled,
     split_for_parallel_decode,
 )
 from sglang.multimodal_gen.runtime.models.vaes.common import (
@@ -39,6 +42,9 @@ from sglang.multimodal_gen.runtime.models.vaes.common import (
     can_install_spatial_shard_parallel_decode,
     has_decode_parallel_world,
     should_run_spatial_shard_parallel_decode,
+)
+from sglang.multimodal_gen.runtime.models.vaes.fast_path_gate import (
+    vae_fast_path_state,
 )
 from sglang.multimodal_gen.runtime.models.vaes.wanvae import (
     remap_official_wan_vae_state_key,
@@ -48,15 +54,221 @@ from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
 
 if current_platform.is_cuda():
     try:
-        from sglang.kernels.ops.diffusion import cat_pad_channels_last_3d
+        from sglang.kernels.ops.diffusion import (
+            can_use_conv_bias_epilogue,
+            cat_pad_channels_last_3d,
+            conv_bias_epilogue,
+        )
     except ImportError:  # pragma: no cover
+        can_use_conv_bias_epilogue = None
         cat_pad_channels_last_3d = None
+        conv_bias_epilogue = None
 else:
+    can_use_conv_bias_epilogue = None
     cat_pad_channels_last_3d = None
+    conv_bias_epilogue = None
 
 logger = init_logger(__name__)  # pylint: disable=invalid-name
 
 CACHE_T = 2
+
+# Decode-scoped gate for collapsing single-frame (T == 1, cache_x is None)
+# causal Conv3d calls into equivalent 2D Conv2d calls on the last temporal tap.
+_t1_causal_conv2d_enabled: ContextVar[bool] = ContextVar(
+    "qwen_vae_t1_causal_conv2d_enabled", default=False
+)
+
+
+@contextmanager
+def _use_t1_causal_conv2d(enabled: bool) -> Iterator[None]:
+    token = _t1_causal_conv2d_enabled.set(enabled)
+    try:
+        yield
+    finally:
+        _t1_causal_conv2d_enabled.reset(token)
+
+
+def _as_nhwc_2d(x: torch.Tensor) -> torch.Tensor:
+    b, c, _, h, w = x.shape
+    if (
+        c > 1
+        and x.stride(1) == 1
+        and x.stride(4) == c
+        and x.stride(3) == w * c
+        and (b == 1 or x.stride(0) == h * w * c)
+    ):
+        return x.as_strided((b, c, h, w), (h * w * c, 1, w * c, c))
+    return x.squeeze(2).contiguous(memory_format=torch.channels_last)
+
+
+def _as_ndhwc_t1(y2d: torch.Tensor) -> torch.Tensor:
+    b, c, h, w = y2d.shape
+    if (
+        c > 1
+        and y2d.stride(1) == 1
+        and y2d.stride(3) == c
+        and y2d.stride(2) == w * c
+        and (b == 1 or y2d.stride(0) == h * w * c)
+    ):
+        return y2d.as_strided((b, c, 1, h, w), (h * w * c, 1, h * w * c, w * c, c))
+    return y2d.unsqueeze(2)
+
+
+def _cached_last_tap_weight_2d(conv: nn.Conv3d) -> torch.Tensor:
+    weight = conv.weight
+    key = (weight._version, weight.data_ptr(), weight.dtype, weight.device)
+    cached = getattr(conv, "_sgl_t1_w2d_cache", None)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    w2d = weight[:, :, -1, :, :].contiguous(memory_format=torch.channels_last)
+    conv._sgl_t1_w2d_cache = (key, w2d)
+    return w2d
+
+
+def _apply_conv2d_epilogue(
+    y2d: torch.Tensor,
+    bias: Optional[torch.Tensor],
+    residual: Optional[torch.Tensor],
+) -> torch.Tensor:
+    res2d = _as_nhwc_2d(residual) if residual is not None else None
+    if (
+        bias is not None
+        and conv_bias_epilogue is not None
+        and can_use_conv_bias_epilogue is not None
+        and can_use_conv_bias_epilogue(y2d, bias, res2d)
+    ):
+        y2d = conv_bias_epilogue(y2d, bias, res2d, inplace=True)
+        return _as_ndhwc_t1(y2d)
+    if bias is not None:
+        y2d = y2d + bias.view(1, -1, 1, 1)
+    y5d = _as_ndhwc_t1(y2d)
+    if residual is not None:
+        y5d = y5d + residual
+    return y5d
+
+
+def _can_collapse_t1_causal_conv(conv: nn.Conv3d, x: torch.Tensor) -> bool:
+    return (
+        _t1_causal_conv2d_enabled.get()
+        and x.dim() == 5
+        and x.shape[2] == 1
+        and x.is_cuda
+        and current_platform.is_amp_supported()
+        and not torch.is_grad_enabled()
+        and not torch.compiler.is_compiling()
+        and conv.kernel_size[0] > 1
+        and conv.stride[0] == 1
+        and conv.dilation[0] == 1
+        and conv.weight.is_contiguous(memory_format=torch.channels_last_3d)
+        and (conv.weight.dtype == x.dtype or torch.is_autocast_enabled("cuda"))
+    )
+
+
+def _try_t1_causal_conv2d(
+    conv: nn.Module,
+    x: torch.Tensor,
+    residual: Optional[torch.Tensor] = None,
+) -> Optional[torch.Tensor]:
+    """Collapse a single-frame causal Conv3d with zero temporal history into Conv2d.
+
+    For ``T == 1`` and ``cache_x is None``, causal front padding prepends
+    ``kernel_size[0] - 1`` all-zero frames, so only the final temporal kernel
+    slice ``weight[:, :, -1, :, :]`` contributes to the single output frame.
+    """
+    if type(conv) is QwenImageCausalConv3d:
+        if not _can_collapse_t1_causal_conv(conv, x):
+            return None
+        pw_l, pw_r, ph_t, ph_b, pt_front, pt_back = conv._padding
+        if (
+            pw_l != pw_r
+            or ph_t != ph_b
+            or pt_back != 0
+            or pt_front != conv.kernel_size[0] - 1
+        ):
+            return None
+        x2d = _as_nhwc_2d(x)
+        w2d = _cached_last_tap_weight_2d(conv)
+        use_epilogue = (
+            conv.bias is not None
+            and conv_bias_epilogue is not None
+            and can_use_conv_bias_epilogue is not None
+        )
+        y2d = F.conv2d(
+            x2d,
+            w2d,
+            None if use_epilogue else conv.bias,
+            stride=conv.stride[1:],
+            padding=(ph_t, pw_l),
+            dilation=conv.dilation[1:],
+            groups=conv.groups,
+        )
+        return _apply_conv2d_epilogue(
+            y2d, conv.bias if use_epilogue else None, residual
+        )
+
+    if isinstance(conv, SpatialParallelCausalConv3d):
+        if not _can_collapse_t1_causal_conv(conv, x):
+            return None
+        pw_l, pw_r, _, _, pt_front, pt_back = conv._padding
+        if (
+            pw_l != pw_r
+            or pt_back != 0
+            or pt_front != conv.kernel_size[0] - 1
+            or conv.height_pad_top != conv.height_pad_bottom
+        ):
+            return None
+        w2d = _cached_last_tap_weight_2d(conv)
+        use_epilogue = (
+            conv.bias is not None
+            and conv_bias_epilogue is not None
+            and can_use_conv_bias_epilogue is not None
+        )
+        if spatial_parallel_decode_disabled():
+            x2d = _as_nhwc_2d(x)
+            y2d = F.conv2d(
+                x2d,
+                w2d,
+                None if use_epilogue else conv.bias,
+                stride=conv.stride[1:],
+                padding=(conv.height_pad_top, pw_l),
+                dilation=conv.dilation[1:],
+                groups=conv.groups,
+            )
+            return _apply_conv2d_epilogue(
+                y2d, conv.bias if use_epilogue else None, residual
+            )
+        if not conv._pads_halo_in_place(x, None):
+            return None
+        halo = conv.height_halo_size
+        if conv.height_pad_top != halo or conv.height_pad_bottom != halo:
+            return None
+        # Pad only spatial height (zero temporal padding), so halo exchange
+        # transfers 1 frame instead of 3 frames and Conv2d skips zero taps.
+        x_padded = cat_pad_channels_last_3d(x, None, (0, 0, halo, halo, 0, 0))
+        if x_padded is None:
+            return None
+        conv._halo_recv_top_buf, conv._halo_recv_bottom_buf = fill_halo_rows_(
+            x_padded,
+            halo,
+            conv._halo_recv_top_buf,
+            conv._halo_recv_bottom_buf,
+            conv.parallel_group,
+        )
+        x2d = _as_nhwc_2d(x_padded)
+        y2d = F.conv2d(
+            x2d,
+            w2d,
+            None if use_epilogue else conv.bias,
+            stride=conv.stride[1:],
+            padding=(0, pw_l),
+            dilation=conv.dilation[1:],
+            groups=conv.groups,
+        )
+        return _apply_conv2d_epilogue(
+            y2d, conv.bias if use_epilogue else None, residual
+        )
+
+    return None
 
 
 def _fused_conv_cache_supported(conv: nn.Module, x: torch.Tensor) -> bool:
@@ -78,6 +290,7 @@ def _run_cached_causal_conv(
     x: torch.Tensor,
     cache_list: list,
     idx: int,
+    residual: Optional[torch.Tensor] = None,
 ) -> torch.Tensor:
     """Run one causal conv, consuming and refreshing its feature-cache slot.
 
@@ -94,6 +307,18 @@ def _run_cached_causal_conv(
     cache = cache_list[idx]
     is_rep = isinstance(cache, str)  # "Rep" marker from QwenImageResample
     payload = None if is_rep else cache
+    if payload is None:
+        out_t1 = _try_t1_causal_conv2d(conv, x, residual=residual)
+        if out_t1 is not None:
+            if is_rep:
+                cache_x = torch.cat(
+                    [torch.zeros_like(x), x],
+                    dim=2,
+                ).contiguous(memory_format=torch.channels_last_3d)
+            else:
+                cache_x = x.clone()
+            cache_list[idx] = cache_x
+            return out_t1
     if _fused_conv_cache_supported(conv, x) and (
         payload is None or (payload.device == x.device and payload.dtype == x.dtype)
     ):
@@ -108,7 +333,8 @@ def _run_cached_causal_conv(
         pair = cat_pad_channels_last_3d(x, payload, conv._padding, keep_cache_t=keep_t)
         if pair is not None:
             inp, cache_list[idx] = pair
-            return nn.Conv3d.forward(conv, inp)
+            out = nn.Conv3d.forward(conv, inp)
+            return out + residual if residual is not None else out
     # Original aten path (bit-identical bookkeeping).
     cache_x = x[:, :, -CACHE_T:, :, :].clone()
     if cache_x.shape[2] < 2 and payload is not None:
@@ -124,7 +350,19 @@ def _run_cached_causal_conv(
         )
     out = conv(x) if payload is None else conv(x, payload)
     cache_list[idx] = cache_x
-    return out
+    return out + residual if residual is not None else out
+
+
+def _run_uncached_causal_conv(
+    conv: nn.Module,
+    x: torch.Tensor,
+    residual: Optional[torch.Tensor] = None,
+) -> torch.Tensor:
+    out_t1 = _try_t1_causal_conv2d(conv, x, residual=residual)
+    if out_t1 is not None:
+        return out_t1
+    out = conv(x)
+    return out + residual if residual is not None else out
 
 
 class QwenImageCausalConv3d(nn.Conv3d):
@@ -170,6 +408,10 @@ class QwenImageCausalConv3d(nn.Conv3d):
         self.padding = (0, 0, 0)
 
     def forward(self, x, cache_x=None):
+        if cache_x is None:
+            out_t1 = _try_t1_causal_conv2d(self, x)
+            if out_t1 is not None:
+                return out_t1
         padding = list(self._padding)
         if (
             any(padding)
@@ -400,7 +642,7 @@ class QwenImageResidualBlock(nn.Module):
             x = _run_cached_causal_conv(self.conv1, x, feat_cache, idx)
             feat_idx[0] += 1
         else:
-            x = self.conv1(x)
+            x = _run_uncached_causal_conv(self.conv1, x)
 
         # Second normalization and activation
         x = self.norm2(x)
@@ -411,13 +653,10 @@ class QwenImageResidualBlock(nn.Module):
 
         if feat_cache is not None:
             idx = feat_idx[0]
-            x = _run_cached_causal_conv(self.conv2, x, feat_cache, idx)
+            x = _run_cached_causal_conv(self.conv2, x, feat_cache, idx, residual=h)
             feat_idx[0] += 1
-        else:
-            x = self.conv2(x)
-
-        # Add residual connection
-        return x + h
+            return x
+        return _run_uncached_causal_conv(self.conv2, x, residual=h)
 
 
 class QwenImageAttentionBlock(nn.Module):
@@ -850,7 +1089,7 @@ class QwenImageDecoder3d(nn.Module):
             x = _run_cached_causal_conv(self.conv_in, x, feat_cache, idx)
             feat_idx[0] += 1
         else:
-            x = self.conv_in(x)
+            x = _run_uncached_causal_conv(self.conv_in, x)
 
         ## middle
         x = self.mid_block(x, feat_cache, feat_idx)
@@ -867,7 +1106,7 @@ class QwenImageDecoder3d(nn.Module):
             x = _run_cached_causal_conv(self.conv_out, x, feat_cache, idx)
             feat_idx[0] += 1
         else:
-            x = self.conv_out(x)
+            x = _run_uncached_causal_conv(self.conv_out, x)
         if self.use_parallel_decode and self.world_size > 1:
             x = gather_and_trim_height(x, expected_height)
         return x
@@ -1033,6 +1272,13 @@ class AutoencoderKLQwenImage(ParallelTiledVAE):
             return self.tiled_encode(x)
 
         iter_ = 1 + (num_frame - 1) // 4
+        if iter_ == 1:
+            # Single-frame encode never consumes a second chunk's feature cache;
+            # passing feat_cache=None is bit-identical and avoids pinning every
+            # intermediate frame until the encode finishes.
+            out = self.encoder(x[:, :, :1, :, :], feat_cache=None, feat_idx=[0])
+            return self.quant_conv(out)
+
         with self._fresh_feature_cache():
             for i in range(iter_):
                 self._enc_conv_idx = [0]
@@ -1109,7 +1355,16 @@ class AutoencoderKLQwenImage(ParallelTiledVAE):
         if self.use_tiling and (width > tile_latent_min_width or height > tile_latent_min_height):
             return self.tiled_decode(z).sample
 
-        with self._fresh_feature_cache():
+        fast_enabled, _ = vae_fast_path_state(self)
+        if num_frame == 1:
+            # Single-frame decode never reads the temporal feature cache;
+            # passing feat_cache=None is bit-identical and saves GiBs of VRAM.
+            x = self.post_quant_conv(z)
+            with _use_t1_causal_conv2d(fast_enabled):
+                out = self.decoder(x, feat_cache=None, feat_idx=[0])
+            return torch.clamp(out, min=-1.0, max=1.0)
+
+        with self._fresh_feature_cache(), _use_t1_causal_conv2d(fast_enabled):
             x = self.post_quant_conv(z)
             for i in range(num_frame):
                 self._conv_idx = [0]
