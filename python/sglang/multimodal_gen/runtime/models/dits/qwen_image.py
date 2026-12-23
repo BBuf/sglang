@@ -1448,6 +1448,9 @@ class QwenImageTransformerBlock(nn.Module):
         self.img_norm1 = LayerNormScaleShift(
             hidden_size=dim, eps=eps, elementwise_affine=False
         )
+        self.img_norm1_residual = ScaleResidualLayerNormScaleShift(
+            hidden_size=dim, eps=eps, elementwise_affine=False
+        )
 
         self.attn = QwenImageCrossAttention(
             dim=dim,
@@ -1474,6 +1477,9 @@ class QwenImageTransformerBlock(nn.Module):
             ),  # For scale, shift, gate for norm1 and norm2
         )
         self.txt_norm1 = LayerNormScaleShift(
+            hidden_size=dim, eps=eps, elementwise_affine=False
+        )
+        self.txt_norm1_residual = ScaleResidualLayerNormScaleShift(
             hidden_size=dim, eps=eps, elementwise_affine=False
         )
         # Text doesn't need separate attention - it's handled by img_attn joint computation
@@ -1559,6 +1565,31 @@ class QwenImageTransformerBlock(nn.Module):
         self._fp8_txt_attn_norm_quant = False
         self._fp8_img_mlp_norm_quant = False
         self._fp8_txt_mlp_norm_quant = False
+
+    @property
+    def chains_mlp_residual(self) -> bool:
+        """Whether this block can fuse the prior block's MLP MulAdd into norm1."""
+        return (
+            not self._fp8_img_attn_norm_quant
+            and not self._fp8_txt_attn_norm_quant
+            and not self._forward_hooks
+            and not self._forward_pre_hooks
+            and "forward" not in vars(self)
+            and not self.img_norm1._forward_hooks
+            and not self.img_norm1._forward_pre_hooks
+            and not self.txt_norm1._forward_hooks
+            and not self.txt_norm1._forward_pre_hooks
+            and all(
+                op._forward_method == op.forward_cuda
+                for op in (
+                    self.fuse_mul_add,
+                    self.img_norm1,
+                    self.txt_norm1,
+                    self.img_norm1_residual,
+                    self.txt_norm1_residual,
+                )
+            )
+        )
 
     def configure_fp8_norm_quant(self) -> None:
         """Enable exact norm+quant paths after checkpoint scales are materialized."""
@@ -1913,7 +1944,23 @@ class QwenImageTransformerBlock(nn.Module):
         joint_attention_kwargs: Optional[Dict[str, Any]] = None,
         modulate_index: Optional[torch.Tensor] = None,
         modulation_cache_key: Optional[_QwenModulationCacheKey] = None,
-    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        *,
+        pending_img: Optional[
+            Tuple[torch.Tensor, Optional[torch.Tensor], torch.Tensor]
+        ] = None,
+        pending_txt: Optional[
+            Tuple[torch.Tensor, Optional[torch.Tensor], torch.Tensor]
+        ] = None,
+        defer_mlp_residual: bool = False,
+    ) -> Union[
+        Tuple[torch.Tensor, torch.Tensor],
+        Tuple[
+            torch.Tensor,
+            torch.Tensor,
+            Tuple[torch.Tensor, Optional[torch.Tensor], torch.Tensor],
+            Tuple[torch.Tensor, Optional[torch.Tensor], torch.Tensor],
+        ],
+    ]:
         # Get modulation parameters for both streams
         img_mod_params, txt_mod_params = self._get_modulation_params(
             temb_img_silu,
@@ -1944,71 +1991,161 @@ class QwenImageTransformerBlock(nn.Module):
         txt_mod1, txt_mod2 = txt_mod_params.chunk(2, dim=-1)  # Each [B, 3*dim]
         use_bcg_helpers = is_in_breakable_cuda_graph()
 
-        # Process image stream - norm1 + modulation
-        img_fp8 = self._try_fp8_norm_quant(
-            self.img_norm1,
-            x=hidden_states,
-            mod_params=img_mod1,
-            input_scale=(
-                (
-                    self.attn.to_qkv.input_scale
-                    if self.attn.use_fused_qkv
-                    else self.attn.to_q.input_scale
+        # Process image stream - norm1 + modulation (fusing prior block's deferred
+        # MLP gate+residual add into norm1 when eligible).
+        img_fp8 = None
+        if pending_img is not None:
+            prev_out, prev_bias, prev_gate = pending_img
+            img_shift1, img_scale1, img_gate1_raw = img_mod1.chunk(3, dim=-1)
+            if prev_bias is None:
+                img_modulated, hidden_states = self.img_norm1_residual(
+                    residual=hidden_states,
+                    x=prev_out,
+                    gate=prev_gate,
+                    shift=img_shift1.unsqueeze(1),
+                    scale=img_scale1.unsqueeze(1),
                 )
-                if self._fp8_img_attn_norm_quant
-                else None
-            ),
-            enabled=self._fp8_img_attn_norm_quant,
-            modulate_index=modulate_index,
-            use_bcg_helpers=use_bcg_helpers,
-        )
-        if img_fp8 is None:
-            img_modulated, img_gate1 = self._modulate(
-                hidden_states,
-                img_mod1,
+                img_gate1 = img_gate1_raw.unsqueeze(1)
+                img_modulated_bf16 = None
+            else:
+                fused_img = (
+                    try_fused_bias_scale_residual_norm_scale_shift(
+                        hidden_states,
+                        prev_out,
+                        prev_bias,
+                        prev_gate,
+                        getattr(self.img_norm1.norm, "weight", None),
+                        getattr(self.img_norm1.norm, "bias", None),
+                        img_scale1.unsqueeze(1),
+                        img_shift1.unsqueeze(1),
+                        self.img_norm1.norm_type,
+                        self.img_norm1.eps,
+                    )
+                    if not use_bcg_helpers
+                    else None
+                )
+                if fused_img is not None:
+                    img_modulated, hidden_states = fused_img
+                    img_gate1 = img_gate1_raw.unsqueeze(1)
+                    img_modulated_bf16 = None
+                else:
+                    hidden_states = self._bias_mul_add(
+                        prev_out,
+                        prev_bias,
+                        prev_gate,
+                        hidden_states,
+                        use_bcg_helpers=use_bcg_helpers,
+                    )
+                    pending_img = None
+        if pending_img is None:
+            img_fp8 = self._try_fp8_norm_quant(
                 self.img_norm1,
-                modulate_index,
+                x=hidden_states,
+                mod_params=img_mod1,
+                input_scale=(
+                    (
+                        self.attn.to_qkv.input_scale
+                        if self.attn.use_fused_qkv
+                        else self.attn.to_q.input_scale
+                    )
+                    if self._fp8_img_attn_norm_quant
+                    else None
+                ),
+                enabled=self._fp8_img_attn_norm_quant,
+                modulate_index=modulate_index,
                 use_bcg_helpers=use_bcg_helpers,
             )
-            img_modulated_bf16 = None
-        else:
-            img_modulated, img_gate1, img_modulated_bf16 = img_fp8
-        # Process text stream - norm1 + modulation
-        txt_fp8 = self._try_fp8_norm_quant(
-            self.txt_norm1,
-            x=encoder_hidden_states,
-            mod_params=txt_mod1,
-            input_scale=(
-                (
-                    self.attn.to_added_qkv.input_scale
-                    if self.attn.use_fused_added_qkv
-                    else self.attn.add_q_proj.input_scale
+            if img_fp8 is None:
+                img_modulated, img_gate1 = self._modulate(
+                    hidden_states,
+                    img_mod1,
+                    self.img_norm1,
+                    modulate_index,
+                    use_bcg_helpers=use_bcg_helpers,
                 )
-                if self._fp8_txt_attn_norm_quant
-                else None
-            ),
-            enabled=self._fp8_txt_attn_norm_quant,
-            modulate_index=modulate_index,
-            use_bcg_helpers=use_bcg_helpers,
-        )
+                img_modulated_bf16 = None
+            else:
+                img_modulated, img_gate1, img_modulated_bf16 = img_fp8
+        # Process text stream - norm1 + modulation (fusing prior block's deferred
+        # MLP gate+residual add into txt_norm1 when eligible).
         txt_shift1, txt_scale1, txt_gate1_raw = txt_mod1.chunk(3, dim=-1)
-        if txt_fp8 is not None:
-            txt_modulated, txt_gate1, txt_modulated_bf16 = txt_fp8
-        elif use_bcg_helpers:
-            txt_modulated_bf16 = None
-            txt_modulated = self._norm_scale_shift(
+        if pending_txt is not None:
+            prev_out, prev_bias, prev_gate = pending_txt
+            if prev_bias is None:
+                txt_modulated, encoder_hidden_states = self.txt_norm1_residual(
+                    residual=encoder_hidden_states,
+                    x=prev_out,
+                    gate=prev_gate,
+                    shift=txt_shift1.unsqueeze(1),
+                    scale=txt_scale1.unsqueeze(1),
+                )
+                txt_gate1 = txt_gate1_raw.unsqueeze(1)
+                txt_modulated_bf16 = None
+            else:
+                fused_txt = (
+                    try_fused_bias_scale_residual_norm_scale_shift(
+                        encoder_hidden_states,
+                        prev_out,
+                        prev_bias,
+                        prev_gate,
+                        getattr(self.txt_norm1.norm, "weight", None),
+                        getattr(self.txt_norm1.norm, "bias", None),
+                        txt_scale1.unsqueeze(1),
+                        txt_shift1.unsqueeze(1),
+                        self.txt_norm1.norm_type,
+                        self.txt_norm1.eps,
+                    )
+                    if not use_bcg_helpers
+                    else None
+                )
+                if fused_txt is not None:
+                    txt_modulated, encoder_hidden_states = fused_txt
+                    txt_gate1 = txt_gate1_raw.unsqueeze(1)
+                    txt_modulated_bf16 = None
+                else:
+                    encoder_hidden_states = self._bias_mul_add(
+                        prev_out,
+                        prev_bias,
+                        prev_gate,
+                        encoder_hidden_states,
+                        use_bcg_helpers=use_bcg_helpers,
+                    )
+                    pending_txt = None
+        if pending_txt is None:
+            txt_fp8 = self._try_fp8_norm_quant(
                 self.txt_norm1,
-                encoder_hidden_states,
-                shift=txt_shift1,
-                scale=txt_scale1,
+                x=encoder_hidden_states,
+                mod_params=txt_mod1,
+                input_scale=(
+                    (
+                        self.attn.to_added_qkv.input_scale
+                        if self.attn.use_fused_added_qkv
+                        else self.attn.add_q_proj.input_scale
+                    )
+                    if self._fp8_txt_attn_norm_quant
+                    else None
+                ),
+                enabled=self._fp8_txt_attn_norm_quant,
+                modulate_index=modulate_index,
+                use_bcg_helpers=use_bcg_helpers,
             )
-        else:
-            txt_modulated_bf16 = None
-            txt_modulated = self.txt_norm1(
-                encoder_hidden_states, shift=txt_shift1, scale=txt_scale1
-            )
-        if txt_fp8 is None:
-            txt_gate1 = txt_gate1_raw.unsqueeze(1)
+            if txt_fp8 is not None:
+                txt_modulated, txt_gate1, txt_modulated_bf16 = txt_fp8
+            elif use_bcg_helpers:
+                txt_modulated_bf16 = None
+                txt_modulated = self._norm_scale_shift(
+                    self.txt_norm1,
+                    encoder_hidden_states,
+                    shift=txt_shift1,
+                    scale=txt_scale1,
+                )
+            else:
+                txt_modulated_bf16 = None
+                txt_modulated = self.txt_norm1(
+                    encoder_hidden_states, shift=txt_shift1, scale=txt_scale1
+                )
+            if txt_fp8 is None:
+                txt_gate1 = txt_gate1_raw.unsqueeze(1)
 
         # Use QwenAttnProcessor2_0 for joint attention computation
         # This directly implements the DoubleStreamLayerMegatron logic:
@@ -2096,13 +2233,14 @@ class QwenImageTransformerBlock(nn.Module):
 
         if img_mlp_output.dim() == 2:
             img_mlp_output = img_mlp_output.unsqueeze(0)
-        hidden_states = self._bias_mul_add(
-            img_mlp_output,
-            img_mlp_bias,
-            img_gate2,
-            hidden_states,
-            use_bcg_helpers=use_bcg_helpers,
-        )
+        if not defer_mlp_residual:
+            hidden_states = self._bias_mul_add(
+                img_mlp_output,
+                img_mlp_bias,
+                img_gate2,
+                hidden_states,
+                use_bcg_helpers=use_bcg_helpers,
+            )
 
         # Process text stream - norm2 + MLP
         txt_shift2, txt_scale2, txt_gate2_raw = txt_mod2.chunk(3, dim=-1)
@@ -2191,6 +2329,13 @@ class QwenImageTransformerBlock(nn.Module):
 
         if txt_mlp_output.dim() == 2:
             txt_mlp_output = txt_mlp_output.unsqueeze(0)
+        if defer_mlp_residual:
+            return (
+                encoder_hidden_states,
+                hidden_states,
+                (txt_mlp_output, txt_mlp_bias, txt_gate2),
+                (img_mlp_output, img_mlp_bias, img_gate2),
+            )
         encoder_hidden_states = self._bias_mul_add(
             txt_mlp_output,
             txt_mlp_bias,
@@ -2553,18 +2698,68 @@ class QwenImageTransformer2DModel(CachableDiT, LayerwiseOffloadableModuleMixin):
         if freqs_complex is not None:
             block_attention_kwargs["freqs_complex"] = freqs_complex
 
-        for index_block, block in enumerate(self.transformer_blocks):
-            encoder_hidden_states, hidden_states = block(
-                hidden_states=hidden_states,
-                encoder_hidden_states=encoder_hidden_states,
-                encoder_hidden_states_mask=encoder_hidden_states_mask,
-                temb_img_silu=temb_img_silu,
-                temb_txt_silu=temb_txt_silu,
-                image_rotary_emb=image_rotary_emb,
-                joint_attention_kwargs=block_attention_kwargs,
-                modulate_index=modulate_index,
-                modulation_cache_key=modulation_cache_key,
+        num_blocks = len(self.transformer_blocks)
+        can_defer_boundary = (
+            num_blocks > 1
+            and type(self.transformer_blocks) is nn.ModuleList
+            and controlnet_block_samples is None
+            and modulate_index is None
+            and not is_in_breakable_cuda_graph()
+            and not torch.compiler.is_compiling()
+            and not torch.is_grad_enabled()
+            and hidden_states.is_cuda
+            and hidden_states.dtype == torch.bfloat16
+            and hidden_states.ndim == 3
+            and encoder_hidden_states.is_cuda
+            and encoder_hidden_states.dtype == torch.bfloat16
+            and encoder_hidden_states.ndim == 3
+            and all(
+                type(b) is QwenImageTransformerBlock and b.chains_mlp_residual
+                for b in self.transformer_blocks
             )
+        )
+        pending_txt = None
+        pending_img = None
+        for index_block, block in enumerate(self.transformer_blocks):
+            defer_this = can_defer_boundary and index_block + 1 < num_blocks
+            if can_defer_boundary:
+                block_out = block(
+                    hidden_states=hidden_states,
+                    encoder_hidden_states=encoder_hidden_states,
+                    encoder_hidden_states_mask=encoder_hidden_states_mask,
+                    temb_img_silu=temb_img_silu,
+                    temb_txt_silu=temb_txt_silu,
+                    image_rotary_emb=image_rotary_emb,
+                    joint_attention_kwargs=block_attention_kwargs,
+                    modulate_index=modulate_index,
+                    modulation_cache_key=modulation_cache_key,
+                    pending_img=pending_img,
+                    pending_txt=pending_txt,
+                    defer_mlp_residual=defer_this,
+                )
+                if defer_this:
+                    (
+                        encoder_hidden_states,
+                        hidden_states,
+                        pending_txt,
+                        pending_img,
+                    ) = block_out
+                else:
+                    encoder_hidden_states, hidden_states = block_out
+                    pending_txt = None
+                    pending_img = None
+            else:
+                encoder_hidden_states, hidden_states = block(
+                    hidden_states=hidden_states,
+                    encoder_hidden_states=encoder_hidden_states,
+                    encoder_hidden_states_mask=encoder_hidden_states_mask,
+                    temb_img_silu=temb_img_silu,
+                    temb_txt_silu=temb_txt_silu,
+                    image_rotary_emb=image_rotary_emb,
+                    joint_attention_kwargs=block_attention_kwargs,
+                    modulate_index=modulate_index,
+                    modulation_cache_key=modulation_cache_key,
+                )
 
             # controlnet residual
             if controlnet_block_samples is not None:
