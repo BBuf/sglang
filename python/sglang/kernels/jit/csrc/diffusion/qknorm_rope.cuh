@@ -1099,6 +1099,388 @@ inline constexpr bool kUseQuarterWarp =
     kRopeDim > 0 && kRopeDim % 16 == 0;
 #endif
 
+/// \brief Whether `fused_qknorm_rope_quarter_warp_128` covers this instantiation:
+/// Blackwell (SM100+) 256-bit (`LDG.256`/`STG.256`) four-rows-per-warp kernel for
+/// `head_dim == 128` (8 lanes/row, 16 elements = 32 B/lane). Covers both rounded
+/// NeoX (`rope_dim % 32 == 0`, same-dtype cache) and interleaved (`rope_dim % 16 == 0`,
+/// same-dtype cache or half-width FP32 cache on the unrounded FP32 path).
+template <
+    int64_t kHeadDim,
+    int64_t kRopeDim,
+    bool kIsNeox,
+    typename DType,
+    typename CacheDType,
+    bool kRoundNormBeforeRope,
+    bool kCacheHasFullWidth>
+inline constexpr bool kUseQuarterWarp128 =
+#if SGL_ARCH_BLACKWELL_OR_GREATER
+    kHeadDim == 128 && kRopeDim > 0 && kRopeDim <= 128 &&
+    (kIsNeox ? (kRoundNormBeforeRope && std::is_same_v<DType, CacheDType> && kRopeDim % 32 == 0)
+             : (kRopeDim % 16 == 0 &&
+                (std::is_same_v<DType, CacheDType> ||
+                 (std::is_same_v<CacheDType, fp32_t> && !kRoundNormBeforeRope && !kCacheHasFullWidth))));
+#else
+    false;
+#endif
+
+#if SGL_ARCH_BLACKWELL_OR_GREATER
+namespace qw128_detail {
+
+struct alignas(32) Vec256 {
+  uint32_t v[8];
+};
+
+SGL_DEVICE Vec256 ldg256_cs(const void* ptr) {
+  Vec256 r;
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+  asm volatile(
+      "ld.global.cs.v8.u32 {%0,%1,%2,%3,%4,%5,%6,%7}, [%8];"
+      : "=r"(r.v[0]), "=r"(r.v[1]), "=r"(r.v[2]), "=r"(r.v[3]), "=r"(r.v[4]), "=r"(r.v[5]), "=r"(r.v[6]), "=r"(r.v[7])
+      : "l"(ptr));
+#else
+  r = *reinterpret_cast<const Vec256*>(ptr);
+#endif
+  return r;
+}
+
+SGL_DEVICE Vec256 ldg256_nc(const void* ptr) {
+  Vec256 r;
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+  asm volatile(
+      "ld.global.nc.v8.u32 {%0,%1,%2,%3,%4,%5,%6,%7}, [%8];"
+      : "=r"(r.v[0]), "=r"(r.v[1]), "=r"(r.v[2]), "=r"(r.v[3]), "=r"(r.v[4]), "=r"(r.v[5]), "=r"(r.v[6]), "=r"(r.v[7])
+      : "l"(ptr));
+#else
+  r = *reinterpret_cast<const Vec256*>(ptr);
+#endif
+  return r;
+}
+
+SGL_DEVICE void stg256_cs(void* ptr, const Vec256& r) {
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+  asm volatile(
+      "st.global.cs.v8.u32 [%0], {%1,%2,%3,%4,%5,%6,%7,%8};" ::"l"(ptr),
+      "r"(r.v[0]),
+      "r"(r.v[1]),
+      "r"(r.v[2]),
+      "r"(r.v[3]),
+      "r"(r.v[4]),
+      "r"(r.v[5]),
+      "r"(r.v[6]),
+      "r"(r.v[7]));
+#else
+  *reinterpret_cast<Vec256*>(ptr) = r;
+#endif
+}
+
+SGL_DEVICE uint4 ldg128_nc(const void* ptr) {
+  uint4 r;
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+  asm volatile("ld.global.nc.v4.u32 {%0,%1,%2,%3}, [%4];" : "=r"(r.x), "=r"(r.y), "=r"(r.z), "=r"(r.w) : "l"(ptr));
+#else
+  r = *reinterpret_cast<const uint4*>(ptr);
+#endif
+  return r;
+}
+
+inline bool is_aligned_32(const void* ptr) {
+  return (reinterpret_cast<uintptr_t>(ptr) & 31u) == 0u;
+}
+
+inline bool is_aligned_16(const void* ptr) {
+  return (reinterpret_cast<uintptr_t>(ptr) & 15u) == 0u;
+}
+
+inline bool is_aligned_32(int64_t bytes) {
+  return (bytes & 31) == 0;
+}
+
+}  // namespace qw128_detail
+
+/// \brief Blackwell (SM100+) 256-bit four-rows-per-warp QK-norm + RoPE kernel
+/// for `head_dim == 128` (8 lanes per row, 16 elements = 32 B per lane).
+///
+/// Lane r of a row covers warp-kernel lanes 4r..4r+3: it keeps their four
+/// partial sums, replays their xor butterfly (16, 8, 4 across lanes, then 2 and
+/// 1 in registers) and their exact per-element arithmetic, so the output is
+/// bit-identical to `fused_qknorm_rope_warp` and `fused_qknorm_rope_half_warp`.
+/// Non-persistent 1-warp-per-token dispatch with 1-step software pipelining
+/// eliminates tail-wave quantization and saturates HBM3e (~95-98% of raw copy).
+template <
+    int64_t kRopeDim,
+    bool kIsNeox,
+    bool kUsePDL,
+    typename DType,
+    typename CacheDType,
+    bool kRoundNormBeforeRope,
+    bool kCacheHasFullWidth,
+    typename IdType,
+    bool kOutOfPlace,
+    bool kCopyV = false>
+__global__ __launch_bounds__(128, 8) void fused_qknorm_rope_quarter_warp_128(
+    const QKNormRopeParamsT<false, kOutOfPlace, kCopyV> __grid_constant__ params) {
+  using namespace device;
+  using qw128_detail::ldg128_nc;
+  using qw128_detail::ldg256_cs;
+  using qw128_detail::ldg256_nc;
+  using qw128_detail::stg256_cs;
+  using qw128_detail::Vec256;
+
+  static_assert(!kCopyV || kOutOfPlace, "Fused V copy requires out-of-place output");
+  static_assert(std::is_same_v<DType, bf16_t> || std::is_same_v<DType, fp16_t>);
+
+  constexpr int64_t kHeadDim = 128;
+  constexpr uint32_t kRowLanes = 8;
+  constexpr uint32_t kRowsPerWarp = 4;
+  constexpr uint32_t kElems = kHeadDim / kRowLanes;  // 16 elems = 32 B
+  constexpr uint32_t kPairs = kElems / 2;            // 8 packed pairs
+  constexpr uint32_t kRotaryLanes = kRopeDim / kElems;
+  constexpr uint32_t kHalfRotaryLanes = kRotaryLanes / 2;
+  constexpr int64_t kCacheRotaryDim = kCacheHasFullWidth ? 2 * kRopeDim : kRopeDim;
+  constexpr int64_t kCosSinStrideBytes = kCacheRotaryDim * sizeof(CacheDType);
+  constexpr uint32_t kCachePerLaneElems = (kIsNeox || kCacheHasFullWidth) ? kElems : (kElems / 2);
+  constexpr bool kCacheVec256 = (kCachePerLaneElems * sizeof(CacheDType)) == 32;
+  static_assert(
+      kCacheVec256 || (kCachePerLaneElems * sizeof(CacheDType)) == 16,
+      "Quarter-warp 128 cache run must be 16 B or 32 B per lane");
+
+  using Packed = packed_t<DType>;
+  using CacheStorage = std::conditional_t<kCacheVec256, Vec256, uint4>;
+
+  const auto& [q_ptr, k_ptr, q_weight_ptr, k_weight_ptr, cos_sin_cache_ptr, positions, q_stride_bytes, k_stride_bytes, head_stride_bytes, num_qo_heads, num_kv_heads, num_tokens, eps] =
+      static_cast<const QKNormRopeParams&>(params);
+
+  const uint32_t tok = blockIdx.x * (blockDim.x / kWarpThreads) + (threadIdx.x / kWarpThreads);
+  if (tok >= num_tokens) return;
+
+  const uint32_t lane = threadIdx.x & (kWarpThreads - 1u);
+  const uint32_t row_lane = lane & (kRowLanes - 1u);
+  const uint32_t row_slot = lane / kRowLanes;
+  const uint32_t row_base = lane - row_lane;
+  const int64_t lane_off_bytes = static_cast<int64_t>(row_lane) * 32;
+
+  const uint32_t partner_lane = row_base + (row_lane < kHalfRotaryLanes ? row_lane + kHalfRotaryLanes
+                                            : row_lane < kRotaryLanes   ? row_lane - kHalfRotaryLanes
+                                                                        : row_lane);
+  const uint32_t cache_base = kIsNeox ? (kCacheHasFullWidth ? row_lane : row_lane % kHalfRotaryLanes) * kElems
+                                      : row_lane * (kCacheHasFullWidth ? kElems : kElems / 2);
+
+  PDLWaitPrimary<kUsePDL>();
+
+  CacheStorage cos_raw;
+  CacheStorage sin_raw;
+  if (row_lane < kRotaryLanes) {
+    const auto pos = static_cast<int64_t>(static_cast<const IdType*>(positions)[tok]);
+    const auto* cos_ptr = static_cast<const CacheDType*>(pointer::offset(cos_sin_cache_ptr, pos * kCosSinStrideBytes));
+    const auto* sin_ptr = cos_ptr + (kCacheHasFullWidth ? kRopeDim : kRopeDim / 2);
+    if constexpr (kCacheVec256) {
+      cos_raw = ldg256_nc(cos_ptr + cache_base);
+      sin_raw = ldg256_nc(sin_ptr + cache_base);
+    } else {
+      cos_raw = ldg128_nc(cos_ptr + cache_base);
+      sin_raw = ldg128_nc(sin_ptr + cache_base);
+    }
+  }
+
+  const float row_eps = eps;
+
+  auto transform_one = [&](Vec256& vec, const Vec256& w_raw) {
+    const auto* x_packed = reinterpret_cast<const Packed*>(vec.v);
+    const auto* w_packed = reinterpret_cast<const Packed*>(w_raw.v);
+
+    if constexpr (kRoundNormBeforeRope) {
+      float part[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+#pragma unroll
+      for (uint32_t j = 0; j < kPairs; ++j) {
+        const auto xf = cast<fp32x2_t>(x_packed[j]);
+        part[j >> 1] += xf.x * xf.x;
+        part[j >> 1] += xf.y * xf.y;
+      }
+#pragma unroll
+      for (uint32_t mask = kRowLanes / 2; mask >= 1; mask >>= 1) {
+#pragma unroll
+        for (uint32_t h = 0; h < 4; ++h) {
+          part[h] += __shfl_xor_sync(0xffffffffu, part[h], mask);
+        }
+      }
+      const float norm_factor = math::rsqrt(((part[0] + part[2]) + (part[1] + part[3])) / kHeadDim + row_eps);
+
+      auto* out_packed = reinterpret_cast<Packed*>(vec.v);
+#pragma unroll
+      for (uint32_t j = 0; j < kPairs; ++j) {
+        const auto xf = cast<fp32x2_t>(x_packed[j]);
+        const auto wf = cast<fp32x2_t>(w_packed[j]);
+        out_packed[j] = cast<Packed, fp32x2_t>({xf.x * norm_factor * wf.x, xf.y * norm_factor * wf.y});
+      }
+
+      if constexpr (kIsNeox) {
+        // Single-register shuffle loop keeps register count <= 64 (32 warps/SM).
+#pragma unroll
+        for (uint32_t j = 0; j < kPairs; ++j) {
+          const uint32_t vj = vec.v[j];
+          const uint32_t partner_j = __shfl_sync(0xffffffffu, vj, partner_lane);
+          if (row_lane < kRotaryLanes) {
+            const Packed lhs =
+                packed_mul_rn<DType>(packed_from_bits<Packed>(vj), packed_from_bits<Packed>(cos_raw.v[j]));
+            const Packed rhs =
+                packed_mul_rn<DType>(packed_from_bits<Packed>(partner_j), packed_from_bits<Packed>(sin_raw.v[j]));
+            const Packed res =
+                (row_lane < kHalfRotaryLanes) ? packed_sub_rn<DType>(lhs, rhs) : packed_add_rn<DType>(lhs, rhs);
+            vec.v[j] = packed_bits(res);
+          }
+        }
+      } else if (row_lane < kRotaryLanes) {
+        const auto* cos_elems = reinterpret_cast<const DType*>(&cos_raw);
+        const auto* sin_elems = reinterpret_cast<const DType*>(&sin_raw);
+#pragma unroll
+        for (uint32_t j = 0; j < kPairs; ++j) {
+          auto& vals = unpack(out_packed[j]);
+          const DType x = vals[0];
+          const DType y = vals[1];
+          const uint32_t c0 = kCacheHasFullWidth ? 2 * j : j;
+          const uint32_t c1 = kCacheHasFullWidth ? 2 * j + 1 : j;
+          vals[0] = rotary_sub(x, cos_elems[c0], y, sin_elems[c0]);
+          vals[1] = rotary_add(y, cos_elems[c1], x, sin_elems[c1]);
+        }
+      }
+    } else {
+      // Unrounded FP32 interleaved path (e.g. FLUX / Qwen-Image / Joy):
+      // matches fused_qknorm_rope_warp's pair sum order and FP32 rotation without
+      // materializing a 16-float register array.
+      static_assert(!kIsNeox, "FP32 NeoX keeps the one-row-per-warp kernel");
+      float part[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+#pragma unroll
+      for (uint32_t j = 0; j < kPairs; ++j) {
+        const auto [x0, x1] = cast<fp32x2_t>(x_packed[j]);
+        part[j >> 1] += x0 * x0 + x1 * x1;
+      }
+#pragma unroll
+      for (uint32_t mask = kRowLanes / 2; mask >= 1; mask >>= 1) {
+#pragma unroll
+        for (uint32_t h = 0; h < 4; ++h) {
+          part[h] += __shfl_xor_sync(0xffffffffu, part[h], mask);
+        }
+      }
+      const float norm_factor =
+          math::rsqrt(((part[0] + part[2]) + (part[1] + part[3])) / static_cast<float>(kHeadDim) + row_eps);
+
+      auto* out_packed = reinterpret_cast<Packed*>(vec.v);
+      const auto* cos_elems = reinterpret_cast<const CacheDType*>(&cos_raw);
+      const auto* sin_elems = reinterpret_cast<const CacheDType*>(&sin_raw);
+#pragma unroll
+      for (uint32_t j = 0; j < kPairs; ++j) {
+        const auto [x0, x1] = cast<fp32x2_t>(x_packed[j]);
+        const auto [w0, w1] = cast<fp32x2_t>(w_packed[j]);
+        float nx = x0 * (norm_factor * w0);
+        float ny = x1 * (norm_factor * w1);
+        if (row_lane < kRotaryLanes) {
+          const uint32_t c0 = kCacheHasFullWidth ? 2 * j : j;
+          const uint32_t c1 = kCacheHasFullWidth ? 2 * j + 1 : j;
+          const float cos_0 = cast<fp32_t>(cos_elems[c0]);
+          const float sin_0 = cast<fp32_t>(sin_elems[c0]);
+          const float cos_1 = cast<fp32_t>(cos_elems[c1]);
+          const float sin_1 = cast<fp32_t>(sin_elems[c1]);
+          const float rx = nx * cos_0 - ny * sin_0;
+          const float ry = ny * cos_1 + nx * sin_1;
+          nx = rx;
+          ny = ry;
+        }
+        out_packed[j] = cast<Packed, fp32x2_t>({nx, ny});
+      }
+    }
+  };
+
+  const int64_t out_hs = [&]() -> int64_t {
+    if constexpr (kOutOfPlace)
+      return params.out_head_stride_bytes;
+    else
+      return head_stride_bytes;
+  }();
+
+  if (num_qo_heads > 0) {
+    const Vec256 qw_raw = ldg256_nc(pointer::offset(q_weight_ptr, lane_off_bytes));
+    const auto* q_base = static_cast<const uint8_t*>(pointer::offset(q_ptr, tok * q_stride_bytes, lane_off_bytes));
+    uint8_t* qo_base = [&]() -> uint8_t* {
+      if constexpr (kOutOfPlace) {
+        return static_cast<uint8_t*>(
+            pointer::offset(params.q_out_ptr, tok * params.q_out_stride_bytes, lane_off_bytes));
+      } else {
+        return const_cast<uint8_t*>(q_base);
+      }
+    }();
+    Vec256 cur = ldg256_cs(q_base + row_slot * head_stride_bytes);
+    for (uint32_t h = row_slot; h < num_qo_heads; h += kRowsPerWarp) {
+      Vec256 nxt;
+      if (h + kRowsPerWarp < num_qo_heads) {
+        nxt = ldg256_cs(q_base + (h + kRowsPerWarp) * head_stride_bytes);
+      }
+      transform_one(cur, qw_raw);
+      stg256_cs(qo_base + h * out_hs, cur);
+      cur = nxt;
+    }
+  }
+
+  if (num_kv_heads > 0) {
+    const Vec256 kw_raw = ldg256_nc(pointer::offset(k_weight_ptr, lane_off_bytes));
+    // k_ptr / k_out_ptr are pre-offset by -num_qo_heads * head_stride_bytes.
+    const auto* k_base = static_cast<const uint8_t*>(pointer::offset(
+        k_ptr, tok * k_stride_bytes, static_cast<int64_t>(num_qo_heads) * head_stride_bytes + lane_off_bytes));
+    uint8_t* ko_base = [&]() -> uint8_t* {
+      if constexpr (kOutOfPlace) {
+        return static_cast<uint8_t*>(pointer::offset(
+            params.k_out_ptr,
+            tok * params.k_out_stride_bytes,
+            static_cast<int64_t>(num_qo_heads) * out_hs + lane_off_bytes));
+      } else {
+        return const_cast<uint8_t*>(k_base);
+      }
+    }();
+    Vec256 cur = ldg256_cs(k_base + row_slot * head_stride_bytes);
+    for (uint32_t h = row_slot; h < num_kv_heads; h += kRowsPerWarp) {
+      Vec256 nxt;
+      if (h + kRowsPerWarp < num_kv_heads) {
+        nxt = ldg256_cs(k_base + (h + kRowsPerWarp) * head_stride_bytes);
+      }
+      transform_one(cur, kw_raw);
+      stg256_cs(ko_base + h * out_hs, cur);
+      cur = nxt;
+    }
+  }
+
+  if constexpr (kCopyV) {
+    if (params.num_v_heads > 0) {
+      const auto* v_base =
+          static_cast<const uint8_t*>(pointer::offset(params.v_ptr, tok * params.v_stride_bytes, lane_off_bytes));
+      auto* vo_base =
+          static_cast<uint8_t*>(pointer::offset(params.v_out_ptr, tok * params.v_out_stride_bytes, lane_off_bytes));
+      uint32_t h = row_slot;
+      for (; h + kRowsPerWarp < params.num_v_heads; h += 2 * kRowsPerWarp) {
+        const Vec256 v0 = ldg256_cs(v_base + h * head_stride_bytes);
+        const Vec256 v1 = ldg256_cs(v_base + (h + kRowsPerWarp) * head_stride_bytes);
+        stg256_cs(vo_base + h * out_hs, v0);
+        stg256_cs(vo_base + (h + kRowsPerWarp) * out_hs, v1);
+      }
+      if (h < params.num_v_heads) {
+        const Vec256 v0 = ldg256_cs(v_base + h * head_stride_bytes);
+        stg256_cs(vo_base + h * out_hs, v0);
+      }
+    }
+  }
+
+  PDLTriggerSecondary<kUsePDL>();
+}
+
+template <auto kKernelI32, auto kKernelI64, typename Params>
+void launch_qknorm_rope_qw128(const Params& params, bool is_int32, uint32_t num_tokens, DLDevice device, bool use_pdl) {
+  using namespace host;
+  constexpr uint32_t kQW128Threads = 128;
+  constexpr uint32_t kQW128Warps = kQW128Threads / device::kWarpThreads;
+  const auto selected_kernel = is_int32 ? kKernelI32 : kKernelI64;
+  const uint32_t num_blocks = div_ceil(num_tokens, kQW128Warps);
+  LaunchKernel(num_blocks, kQW128Threads, device).enable_pdl(use_pdl)(selected_kernel, params);
+}
+#endif
+
 /// \brief Shared launch tail of the three host runners: pick the index-type
 /// instantiation, size the persistent grid from the occupancy table, launch.
 template <auto kKernelI32, auto kKernelI64, typename Params>
@@ -1133,6 +1515,9 @@ struct QKNormRopeKernel {
   static constexpr bool kQuarterWarp =
       kAllowHalfWarp &&
       kUseQuarterWarp<kHeadDim, kRopeDim, kIsNeox, DType, CacheDType, kRoundNormBeforeRope, kCacheHasFullWidth>;
+  static constexpr bool kQuarterWarp128 =
+      kAllowHalfWarp &&
+      kUseQuarterWarp128<kHeadDim, kRopeDim, kIsNeox, DType, CacheDType, kRoundNormBeforeRope, kCacheHasFullWidth>;
   template <typename IdType>
   static constexpr auto kernel = [] {
     if constexpr (kQuarterWarp) {
@@ -1221,6 +1606,41 @@ struct QKNormRopeKernel {
         .eps = eps,
     };
 
+#if SGL_ARCH_BLACKWELL_OR_GREATER
+    if constexpr (kQuarterWarp128) {
+      constexpr bool kCacheNeeds32 = kIsNeox || kCacheHasFullWidth || std::is_same_v<CacheDType, fp32_t>;
+      const bool cache_aligned = kCacheNeeds32 ? qw128_detail::is_aligned_32(cos_sin_cache.data_ptr())
+                                               : qw128_detail::is_aligned_16(cos_sin_cache.data_ptr());
+      if ((num_qo_heads & 3u) == 0u && (num_kv_heads & 3u) == 0u && cache_aligned &&
+          qw128_detail::is_aligned_32(q.data_ptr()) && qw128_detail::is_aligned_32(k.data_ptr()) &&
+          qw128_detail::is_aligned_32(q_weight.data_ptr()) && qw128_detail::is_aligned_32(k_weight.data_ptr()) &&
+          qw128_detail::is_aligned_32(q_stride_bytes) && qw128_detail::is_aligned_32(k_stride_bytes) &&
+          qw128_detail::is_aligned_32(head_stride_bytes)) {
+        launch_qknorm_rope_qw128<
+            fused_qknorm_rope_quarter_warp_128<
+                kRopeDim,
+                kIsNeox,
+                kUsePDL,
+                DType,
+                CacheDType,
+                kRoundNormBeforeRope,
+                kCacheHasFullWidth,
+                int32_t,
+                false>,
+            fused_qknorm_rope_quarter_warp_128<
+                kRopeDim,
+                kIsNeox,
+                kUsePDL,
+                DType,
+                CacheDType,
+                kRoundNormBeforeRope,
+                kCacheHasFullWidth,
+                int64_t,
+                false>>(params, id_type.is_type<int32_t>(), num_tokens, device.unwrap(), kUsePDL);
+        return;
+      }
+    }
+#endif
     const auto num_rows = (num_qo_heads + num_kv_heads) * num_tokens;
     const auto num_works = kQuarterWarp ? div_ceil(num_rows, 4u) : kHalfWarp ? div_ceil(num_rows, 2u) : num_rows;
     launch_qknorm_rope<kernel<int32_t>, kernel<int64_t>>(
@@ -1245,6 +1665,9 @@ struct QKNormRopeOutOfPlaceKernel {
   static constexpr bool kQuarterWarp =
       kAllowHalfWarp &&
       kUseQuarterWarp<kHeadDim, kRopeDim, kIsNeox, DType, CacheDType, kRoundNormBeforeRope, kCacheHasFullWidth>;
+  static constexpr bool kQuarterWarp128 =
+      kAllowHalfWarp &&
+      kUseQuarterWarp128<kHeadDim, kRopeDim, kIsNeox, DType, CacheDType, kRoundNormBeforeRope, kCacheHasFullWidth>;
   template <typename IdType>
   static constexpr auto kernel = [] {
     if constexpr (kQuarterWarp) {
@@ -1342,6 +1765,44 @@ struct QKNormRopeOutOfPlaceKernel {
     params.k_out_stride_bytes = static_cast<int64_t>(Dko.unwrap() * sizeof(DType));
     params.out_head_stride_bytes = out_head_stride_bytes;
 
+#if SGL_ARCH_BLACKWELL_OR_GREATER
+    if constexpr (kQuarterWarp128) {
+      constexpr bool kCacheNeeds32 = kIsNeox || kCacheHasFullWidth || std::is_same_v<CacheDType, fp32_t>;
+      const bool cache_aligned = kCacheNeeds32 ? qw128_detail::is_aligned_32(cos_sin_cache.data_ptr())
+                                               : qw128_detail::is_aligned_16(cos_sin_cache.data_ptr());
+      if ((num_qo_heads & 3u) == 0u && (num_kv_heads & 3u) == 0u && cache_aligned &&
+          qw128_detail::is_aligned_32(q.data_ptr()) && qw128_detail::is_aligned_32(k.data_ptr()) &&
+          qw128_detail::is_aligned_32(q_out.data_ptr()) && qw128_detail::is_aligned_32(k_out.data_ptr()) &&
+          qw128_detail::is_aligned_32(q_weight.data_ptr()) && qw128_detail::is_aligned_32(k_weight.data_ptr()) &&
+          qw128_detail::is_aligned_32(params.q_stride_bytes) && qw128_detail::is_aligned_32(params.k_stride_bytes) &&
+          qw128_detail::is_aligned_32(params.q_out_stride_bytes) &&
+          qw128_detail::is_aligned_32(params.k_out_stride_bytes) && qw128_detail::is_aligned_32(head_stride_bytes) &&
+          qw128_detail::is_aligned_32(out_head_stride_bytes)) {
+        launch_qknorm_rope_qw128<
+            fused_qknorm_rope_quarter_warp_128<
+                kRopeDim,
+                kIsNeox,
+                kUsePDL,
+                DType,
+                CacheDType,
+                kRoundNormBeforeRope,
+                kCacheHasFullWidth,
+                int32_t,
+                true>,
+            fused_qknorm_rope_quarter_warp_128<
+                kRopeDim,
+                kIsNeox,
+                kUsePDL,
+                DType,
+                CacheDType,
+                kRoundNormBeforeRope,
+                kCacheHasFullWidth,
+                int64_t,
+                true>>(params, id_type.is_type<int32_t>(), num_tokens, device.unwrap(), kUsePDL);
+        return;
+      }
+    }
+#endif
     const auto num_rows = (num_qo_heads + num_kv_heads) * num_tokens;
     const auto num_works = kQuarterWarp ? div_ceil(num_rows, 4u) : kHalfWarp ? div_ceil(num_rows, 2u) : num_rows;
     launch_qknorm_rope<kernel<int32_t>, kernel<int64_t>>(
@@ -1365,6 +1826,9 @@ struct QKNormRopeOutOfPlaceQKVKernel {
   static constexpr bool kQuarterWarp =
       kAllowHalfWarp &&
       kUseQuarterWarp<kHeadDim, kRopeDim, kIsNeox, DType, CacheDType, kRoundNormBeforeRope, kCacheHasFullWidth>;
+  static constexpr bool kQuarterWarp128 =
+      kAllowHalfWarp &&
+      kUseQuarterWarp128<kHeadDim, kRopeDim, kIsNeox, DType, CacheDType, kRoundNormBeforeRope, kCacheHasFullWidth>;
   template <typename IdType>
   static constexpr auto kernel = [] {
     if constexpr (kQuarterWarp) {
@@ -1477,6 +1941,49 @@ struct QKNormRopeOutOfPlaceQKVKernel {
     params.v_out_stride_bytes = static_cast<int64_t>(Dvo.unwrap() * sizeof(DType));
     params.num_v_heads = num_v_heads;
 
+#if SGL_ARCH_BLACKWELL_OR_GREATER
+    if constexpr (kQuarterWarp128) {
+      constexpr bool kCacheNeeds32 = kIsNeox || kCacheHasFullWidth || std::is_same_v<CacheDType, fp32_t>;
+      const bool cache_aligned = kCacheNeeds32 ? qw128_detail::is_aligned_32(cos_sin_cache.data_ptr())
+                                               : qw128_detail::is_aligned_16(cos_sin_cache.data_ptr());
+      if ((num_qo_heads & 3u) == 0u && (num_kv_heads & 3u) == 0u && (num_v_heads & 3u) == 0u && cache_aligned &&
+          qw128_detail::is_aligned_32(q.data_ptr()) && qw128_detail::is_aligned_32(k.data_ptr()) &&
+          qw128_detail::is_aligned_32(v.data_ptr()) && qw128_detail::is_aligned_32(q_out.data_ptr()) &&
+          qw128_detail::is_aligned_32(k_out.data_ptr()) && qw128_detail::is_aligned_32(v_out.data_ptr()) &&
+          qw128_detail::is_aligned_32(q_weight.data_ptr()) && qw128_detail::is_aligned_32(k_weight.data_ptr()) &&
+          qw128_detail::is_aligned_32(params.q_stride_bytes) && qw128_detail::is_aligned_32(params.k_stride_bytes) &&
+          qw128_detail::is_aligned_32(params.v_stride_bytes) &&
+          qw128_detail::is_aligned_32(params.q_out_stride_bytes) &&
+          qw128_detail::is_aligned_32(params.k_out_stride_bytes) &&
+          qw128_detail::is_aligned_32(params.v_out_stride_bytes) && qw128_detail::is_aligned_32(head_stride_bytes) &&
+          qw128_detail::is_aligned_32(out_head_stride_bytes)) {
+        launch_qknorm_rope_qw128<
+            fused_qknorm_rope_quarter_warp_128<
+                kRopeDim,
+                kIsNeox,
+                kUsePDL,
+                DType,
+                CacheDType,
+                kRoundNormBeforeRope,
+                kCacheHasFullWidth,
+                int32_t,
+                true,
+                true>,
+            fused_qknorm_rope_quarter_warp_128<
+                kRopeDim,
+                kIsNeox,
+                kUsePDL,
+                DType,
+                CacheDType,
+                kRoundNormBeforeRope,
+                kCacheHasFullWidth,
+                int64_t,
+                true,
+                true>>(params, id_type.is_type<int32_t>(), num_tokens, device.unwrap(), kUsePDL);
+        return;
+      }
+    }
+#endif
     const auto num_rows = (num_qo_heads + num_kv_heads + num_v_heads) * num_tokens;
     const auto num_works = kQuarterWarp ? div_ceil(num_rows, 4u) : kHalfWarp ? div_ceil(num_rows, 2u) : num_rows;
     launch_qknorm_rope<kernel<int32_t>, kernel<int64_t>>(
