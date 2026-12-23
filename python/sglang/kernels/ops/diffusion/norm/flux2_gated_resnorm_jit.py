@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from tvm_ffi.module import Module
 
 
-_HIDDEN = 6144
+_SUPPORTED_HIDDEN = (3072, 4096, 6144)
 _ALIGNMENT = 32
 
 
@@ -19,7 +19,9 @@ def _aligned(tensor: torch.Tensor) -> bool:
     return tensor.data_ptr() % _ALIGNMENT == 0
 
 
-def _row_bf16(tensor: torch.Tensor, device: torch.device) -> torch.Tensor | None:
+def _row_bf16(
+    tensor: torch.Tensor, device: torch.device, hidden: int
+) -> torch.Tensor | None:
     if not (
         isinstance(tensor, torch.Tensor)
         and tensor.dtype == torch.bfloat16
@@ -28,10 +30,10 @@ def _row_bf16(tensor: torch.Tensor, device: torch.device) -> torch.Tensor | None
         and tensor.stride(-1) == 1
     ):
         return None
-    if tensor.shape == (_HIDDEN,):
+    if tensor.shape == (hidden,):
         row = tensor
-    elif tensor.shape in ((1, _HIDDEN), (1, 1, _HIDDEN)):
-        row = tensor.reshape(_HIDDEN)
+    elif tensor.shape in ((1, hidden), (1, 1, hidden)):
+        row = tensor.reshape(hidden)
     else:
         return None
     return row if _aligned(row) else None
@@ -42,13 +44,14 @@ def can_defer_flux2_gated_residual(
     update: torch.Tensor,
     gate: torch.Tensor,
 ) -> bool:
+    hidden = residual.shape[-1] if residual.dim() == 3 else 0
     if not (
         not torch.compiler.is_compiling()
         and residual.dtype == torch.bfloat16
         and residual.is_cuda
         and residual.dim() == 3
         and residual.shape[0] == 1
-        and residual.shape[-1] == _HIDDEN
+        and hidden in _SUPPORTED_HIDDEN
         and residual.numel() > 0
         and residual.is_contiguous()
         and _aligned(residual)
@@ -60,7 +63,7 @@ def can_defer_flux2_gated_residual(
         and current_arch().is_sm_at_least(10)
     ):
         return False
-    return _row_bf16(gate, residual.device) is not None
+    return _row_bf16(gate, residual.device, hidden) is not None
 
 
 def can_use_flux2_gated_resnorm(
@@ -70,8 +73,12 @@ def can_use_flux2_gated_resnorm(
     scale: torch.Tensor,
     shift: torch.Tensor,
 ) -> bool:
-    return can_defer_flux2_gated_residual(residual, update, gate) and all(
-        _row_bf16(tensor, residual.device) is not None for tensor in (scale, shift)
+    if not can_defer_flux2_gated_residual(residual, update, gate):
+        return False
+    hidden = residual.shape[-1]
+    return all(
+        _row_bf16(tensor, residual.device, hidden) is not None
+        for tensor in (scale, shift)
     )
 
 
@@ -92,16 +99,17 @@ def flux2_gated_resnorm_raw(
     shift: torch.Tensor,
     eps: float,
 ) -> tuple[torch.Tensor, torch.Tensor]:
+    hidden = residual.shape[-1]
     output = torch.empty_like(residual)
     residual_out = torch.empty_like(residual)
-    _module(_HIDDEN).run(
-        output.view(-1, _HIDDEN),
-        residual_out.view(-1, _HIDDEN),
-        residual.view(-1, _HIDDEN),
-        update.view(-1, _HIDDEN),
-        _row_bf16(gate, residual.device),
-        _row_bf16(scale, residual.device),
-        _row_bf16(shift, residual.device),
+    _module(hidden).run(
+        output.view(-1, hidden),
+        residual_out.view(-1, hidden),
+        residual.view(-1, hidden),
+        update.view(-1, hidden),
+        _row_bf16(gate, residual.device, hidden),
+        _row_bf16(scale, residual.device, hidden),
+        _row_bf16(shift, residual.device, hidden),
         float(eps),
     )
     return output, residual_out

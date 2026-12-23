@@ -1,8 +1,8 @@
 // Bit-exact gated residual + LayerNorm + adaLN modulation.
 //
-// The D=2048 and D=6144 kernels reproduce both the eager bf16 residual update and
-// PyTorch's 128-thread vectorized LayerNorm Welford tree. Unsupported shapes
-// stay on the existing unfused model path.
+// The D=2048, D=3072, D=4096, and D=6144 kernels reproduce both the eager bf16
+// residual update and PyTorch's 128-thread vectorized LayerNorm Welford tree.
+// Unsupported shapes stay on the existing unfused model path.
 
 #pragma once
 
@@ -105,7 +105,7 @@ SGL_DEVICE WelfordState warp_welford(WelfordState state, int lane) {
 
 template <int kHidden>
 __global__ void kernel(const Params __grid_constant__ params) {
-  static_assert(kHidden == 2048 || kHidden == 6144);
+  static_assert(kHidden == 2048 || kHidden == 3072 || kHidden == 4096 || kHidden == 6144);
   constexpr int kIterations = kHidden / (kThreads * kVecElems);
   using namespace device;
   using Vec = AlignedVector<bf16_t, kVecElems>;
