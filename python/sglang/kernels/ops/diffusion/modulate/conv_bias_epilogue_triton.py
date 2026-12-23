@@ -202,3 +202,109 @@ def _channel_bias_epilogue(
             TILES_PER_ROW=x.shape[1] // block if tiled else 0,
         )
     return out
+
+
+@triton.jit
+def _slice_conv_bias_nhwc_kernel(
+    x_ptr,
+    bias_ptr,
+    out_ptr,
+    num_rows,
+    c_pad,
+    c_out,
+    HAS_BIAS: tl.constexpr,
+    IDX64: tl.constexpr,
+    BLOCK_R: tl.constexpr,
+    BLOCK_C: tl.constexpr,
+):
+    pid = tl.program_id(0)
+    if IDX64:
+        r = pid.to(tl.int64) * BLOCK_R + tl.arange(0, BLOCK_R).to(tl.int64)
+        c = tl.arange(0, BLOCK_C).to(tl.int64)
+        c_pad_i = tl.full([], c_pad, tl.int64)
+        c_out_i = tl.full([], c_out, tl.int64)
+    else:
+        r = pid * BLOCK_R + tl.arange(0, BLOCK_R)
+        c = tl.arange(0, BLOCK_C)
+        c_pad_i = c_pad
+        c_out_i = c_out
+    r_mask = r < num_rows
+    c_mask = c < c_out
+    mask = r_mask[:, None] & c_mask[None, :]
+    in_offs = r[:, None] * c_pad_i + c[None, :]
+    out_offs = r[:, None] * c_out_i + c[None, :]
+    val = tl.load(x_ptr + in_offs, mask=mask)
+    if HAS_BIAS:
+        b = tl.load(bias_ptr + c, mask=c_mask, other=0.0).to(tl.float32)
+        val = (val.to(tl.float32) + b[None, :]).to(out_ptr.dtype.element_ty)
+    tl.store(out_ptr + out_offs, val, mask=mask)
+
+
+def can_use_slice_conv_bias_epilogue_nhwc(
+    x: torch.Tensor,
+    out_channels: int,
+    bias: torch.Tensor | None = None,
+) -> bool:
+    """True when ``x[:, :out_channels] + bias`` can be fused into a single dense NHWC pass."""
+    return (
+        isinstance(x, torch.Tensor)
+        and x.is_cuda
+        and not (torch.is_grad_enabled() and x.requires_grad)
+        and x.dim() == 4
+        and x.numel() > 0
+        and x.dtype in _SUPPORTED_DTYPES
+        and 1 < out_channels < x.shape[1]
+        and out_channels <= 1024
+        and _dense_channels_last(x)
+        and (
+            bias is None
+            or (
+                isinstance(bias, torch.Tensor)
+                and bias.is_cuda
+                and bias.device == x.device
+                and bias.numel() == out_channels
+                and (bias.dtype == x.dtype or bias.dtype == torch.float32)
+            )
+        )
+    )
+
+
+def slice_conv_bias_epilogue_nhwc(
+    x: torch.Tensor,
+    out_channels: int,
+    bias: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Slice ``x[:, :out_channels]`` and optionally add ``bias`` into a dense
+    ``channels_last`` tensor in one coalesced pass (bit-exact with aten)."""
+    if not can_use_slice_conv_bias_epilogue_nhwc(x, out_channels, bias):
+        raise ValueError(
+            "unsupported input for slice_conv_bias_epilogue_nhwc: needs a CUDA dense "
+            f"channels_last 4D tensor with 1 < out_channels < C, got shape "
+            f"{tuple(x.shape)} out_channels={out_channels} dtype={x.dtype}"
+        )
+    n, c_pad, h, w = x.shape
+    num_rows = n * h * w
+    out = torch.empty(
+        (n, out_channels, h, w),
+        dtype=x.dtype,
+        device=x.device,
+        memory_format=torch.channels_last,
+    )
+    bias_contig = bias.reshape(-1).to(x.dtype).contiguous() if bias is not None else out
+    block_c = triton.next_power_of_2(out_channels)
+    block_r = max(1, min(64, 4096 // block_c))
+    grid = (triton.cdiv(num_rows, block_r),)
+    with torch.get_device_module().device(x.device):
+        _slice_conv_bias_nhwc_kernel[grid](
+            x,
+            bias_contig,
+            out,
+            num_rows,
+            c_pad,
+            out_channels,
+            HAS_BIAS=bias is not None,
+            IDX64=num_rows * c_pad >= _MAX_INT32,
+            BLOCK_R=block_r,
+            BLOCK_C=block_c,
+        )
+    return out

@@ -15,10 +15,21 @@ Install is all-or-nothing and fail-closed, per decoder and per encoder.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.distributed.tensor import DTensor
 
+from sglang.multimodal_gen.runtime.layers.parallel_conv import (
+    SpatialParallelConv2d,
+    halo_exchange,
+    spatial_parallel_decode_disabled,
+)
 from sglang.multimodal_gen.runtime.models.vaes.fast_path_gate import (
     VaeFastPathGate,
     register_vae_fast_path_gate,
+)
+from sglang.multimodal_gen.runtime.models.vaes.weight_fold import (
+    can_fold_upsample_conv,
+    folded_upsample_weight,
+    register_weight_fold,
 )
 from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
 
@@ -29,10 +40,12 @@ try:
         BitExactFusionGate,
         can_use_conv_bias_epilogue,
         can_use_nearest_upsample_nhwc,
+        can_use_slice_conv_bias_epilogue_nhwc,
         can_use_wan_norm_silu_post,
         can_use_wan_rmsnorm_silu,
         conv_bias_epilogue,
         nearest_upsample_nhwc,
+        slice_conv_bias_epilogue_nhwc,
         wan_norm_silu_post,
         wan_rmsnorm_silu,
     )
@@ -188,6 +201,147 @@ class GatedChannelsLastUpsample(nn.Module):
         ):
             return nearest_upsample_nhwc(x, up.scale_factor)
         return up(x)
+
+
+def _canonicalize_nhwc_strides(x: torch.Tensor) -> tuple[torch.Tensor, bool]:
+    """Re-label canonical NHWC strides when a channels_last view carries a stray batch stride."""
+    if not x.is_contiguous(memory_format=torch.channels_last):
+        return x, False
+    _, c, h, w = x.shape
+    canonical = (h * w * c, 1, w * c, c)
+    if x.stride() != canonical:
+        x = x.as_strided(x.shape, canonical)
+    return x, True
+
+
+class FusedWanUpsample2xConv(nn.Sequential):
+    """Replace ``Resample.resample`` (nearest-exact 2x + 3x3 conv) with one
+    folded ``ConvTranspose2d(k4, s2, p1)`` under the quality gate.
+
+    Supports both single-GPU ``nn.Conv2d`` and multi-GPU ``SpatialParallelConv2d``
+    by exchanging 1 half-resolution halo row before running the transposed conv
+    with vertical padding 3 (producing exactly ``2*H`` local output rows with
+    half the halo traffic and zero upsampled intermediate allocation). Children
+    keep indices ``0`` and ``1`` so checkpoint ``state_dict`` keys are unchanged,
+    and ``quality="exact"`` runs the unmodified ``super().forward(x)`` chain.
+    """
+
+    def __init__(self, resample: nn.Sequential, gate: VaeFastPathGate) -> None:
+        super().__init__(*resample.children())
+        self._sgl_gate = gate
+        register_weight_fold(self)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        conv = self[1]
+        if (
+            not self._sgl_gate.enabled
+            or torch.compiler.is_compiling()
+            or torch.is_grad_enabled()
+            or not x.is_cuda
+            or torch.version.hip is not None
+            or x.dim() != 4
+            or x.numel() == 0
+            or x.dtype not in (torch.float32, torch.bfloat16, torch.float16)
+            or torch.is_autocast_enabled("cuda")
+            or not conv.weight.is_cuda
+            or conv.weight.device != x.device
+            or conv.weight.dtype != x.dtype
+            or (conv.bias is not None and conv.bias.dtype != x.dtype)
+            or getattr(conv.weight, "_sglang_layerwise_offloaded", False)
+            or isinstance(conv.weight, DTensor)
+        ):
+            return super().forward(x)
+
+        x, is_cl = _canonicalize_nhwc_strides(x)
+
+        if (
+            type(conv) is SpatialParallelConv2d
+            and not spatial_parallel_decode_disabled()
+            and conv.world_size > 1
+        ):
+            x, conv._halo_recv_top_buf, conv._halo_recv_bottom_buf = halo_exchange(
+                x,
+                height_halo_size=1,
+                recv_top_buf=conv._halo_recv_top_buf,
+                recv_bottom_buf=conv._halo_recv_bottom_buf,
+                height_pad_mode="zeros",
+                parallel_group=conv.parallel_group,
+            )
+            if is_cl:
+                x, is_cl = _canonicalize_nhwc_strides(x)
+            conv_padding = (3, 1)
+        else:
+            conv_padding = (1, 1)
+
+        # On Hopper SM90, cuDNN's FP32 ConvTranspose2d for Cout=96 falls back to
+        # a slower non-128-aligned engine; padding Cout 96->128 and slicing in a
+        # single coalesced NHWC bias epilogue is ~2x faster. Skip unverified
+        # non-SM90 FP32 Cout=96 rather than risking the unpadded slow engine.
+        is_sm90 = torch.cuda.get_device_capability(x.device) == (9, 0)
+        if x.dtype == torch.float32 and conv.out_channels == 96:
+            if not (is_sm90 and is_cl):
+                return super().forward(x)
+            pad_output = True
+        else:
+            pad_output = False
+        folded = folded_upsample_weight(
+            self,
+            conv,
+            pad_output=pad_output,
+            channels_last=is_cl,
+            allow_spatial_parallel=True,
+        )
+        out = F.conv_transpose2d(x, folded, None, stride=2, padding=conv_padding)
+        out, out_cl = _canonicalize_nhwc_strides(out)
+        bias = conv.bias
+
+        if pad_output:
+            if out_cl and can_use_slice_conv_bias_epilogue_nhwc(
+                out, conv.out_channels, bias
+            ):
+                return slice_conv_bias_epilogue_nhwc(out, conv.out_channels, bias)
+            out = out[:, : conv.out_channels].contiguous(
+                memory_format=torch.channels_last if is_cl else torch.contiguous_format
+            )
+            if bias is not None:
+                out = out.add_(bias.to(out.dtype).view(1, -1, 1, 1))
+            return out
+
+        if bias is not None:
+            if out_cl and can_use_conv_bias_epilogue(out, bias):
+                return conv_bias_epilogue(out, bias, inplace=True)
+            out = out.add_(bias.to(out.dtype).view(1, -1, 1, 1))
+        return out
+
+
+def _foldable_wan_resample(module: nn.Module, upsample_cls: type) -> bool:
+    if getattr(module, "mode", None) not in ("upsample2d", "upsample3d"):
+        return False
+    chain = getattr(module, "resample", None)
+    if type(chain) is not nn.Sequential or len(chain) != 2:
+        return False
+    up, conv = chain[0], chain[1]
+    if type(up) is GatedChannelsLastUpsample:
+        up = up._sgl_upsample
+    return (
+        type(up) is upsample_cls
+        and up.size is None
+        and up.mode == "nearest-exact"
+        and tuple(up.scale_factor) == (2.0, 2.0)
+        and can_fold_upsample_conv(conv, allow_spatial_parallel=True)
+    )
+
+
+def _install_fused_upsample(
+    decoder: nn.Module, gate: VaeFastPathGate, upsample_cls: type
+) -> int:
+    """Fold each eligible ``Resample``'s nearest-2x + 3x3 conv into one ConvTranspose2d."""
+    count = 0
+    for m in decoder.modules():
+        if _foldable_wan_resample(m, upsample_cls):
+            m.resample = FusedWanUpsample2xConv(m.resample, gate)
+            count += 1
+    return count
 
 
 def _install_module_gates(
@@ -404,16 +558,20 @@ def _maybe_optimize_wan_family_vae(
     if n_norm is None:
         return vae
     n_up = 0
+    n_folded = 0
     if upsample_cls is not None:
         n_up = _install_channels_last_upsample(decoder, gate, upsample_cls)
+        if torch.version.hip is None:
+            n_folded = _install_fused_upsample(decoder, gate, upsample_cls)
     if gated_module_classes:
         _install_module_gates(decoder, gate, gated_module_classes)
     register_vae_fast_path_gate(vae, gate)
     logger.info(
         "%s: installed quality-gated fast path (%d RMSNorm+SiLU fusions, "
-        "%d channels_last upsamples).",
+        "%d channels_last upsamples, %d folded upsample+conv pairs).",
         label,
         n_norm,
         n_up,
+        n_folded,
     )
     return vae

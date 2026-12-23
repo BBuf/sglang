@@ -59,40 +59,73 @@ def folded_vproj(attn: nn.Module) -> tuple[torch.Tensor, torch.Tensor]:
 
 
 def folded_upsample_weight(
-    module: nn.Module, conv: nn.Conv2d, *, pad_output: bool = False
+    module: nn.Module,
+    conv: nn.Conv2d,
+    *,
+    pad_output: bool = False,
+    channels_last: bool = False,
+    allow_spatial_parallel: bool = False,
 ) -> torch.Tensor:
-    key = (_weight_key(conv.weight), pad_output)
+    key = (_weight_key(conv.weight), pad_output, channels_last)
     if module._sgl_folded is None or module._sgl_folded_key != key:
-        folded = fold_upsample2x_conv2d_weight(conv)
+        folded = fold_upsample2x_conv2d_weight(
+            conv, allow_spatial_parallel=allow_spatial_parallel
+        )
         if pad_output:
             folded = F.pad(folded, (0, 0, 0, 0, 0, 32)).contiguous(
                 memory_format=torch.channels_last
             )
+        elif channels_last:
+            folded = folded.contiguous(memory_format=torch.channels_last)
         module._sgl_folded = folded
         module._sgl_folded_key = key
     return module._sgl_folded
 
 
-def can_fold_upsample_conv(conv: nn.Module) -> bool:
+def can_fold_upsample_conv(
+    conv: nn.Module, *, allow_spatial_parallel: bool = False
+) -> bool:
+    is_plain = type(conv) is nn.Conv2d
+    is_spatial = False
+    if not is_plain:
+        if not allow_spatial_parallel:
+            return False
+        from sglang.multimodal_gen.runtime.layers.parallel_conv import (
+            SpatialParallelConv2d,
+        )
+
+        is_spatial = type(conv) is SpatialParallelConv2d
+        if not is_spatial:
+            return False
+    if (
+        conv.kernel_size != (3, 3)
+        or conv.stride != (1, 1)
+        or conv.dilation != (1, 1)
+        or conv.groups != 1
+        or conv.padding_mode != "zeros"
+    ):
+        return False
+    if is_plain:
+        return conv.padding == (1, 1)
     return (
-        type(conv) is nn.Conv2d
-        and conv.kernel_size == (3, 3)
-        and conv.stride == (1, 1)
-        and conv.padding == (1, 1)
-        and conv.dilation == (1, 1)
-        and conv.groups == 1
-        and conv.padding_mode == "zeros"
+        conv.padding == (0, 1)
+        and conv.height_halo_size == 1
+        and conv.height_pad_top == 1
+        and conv.height_pad_bottom == 1
+        and conv._padding == (0, 0, 0, 0)
     )
 
 
-def fold_upsample2x_conv2d_weight(conv: nn.Conv2d) -> torch.Tensor:
+def fold_upsample2x_conv2d_weight(
+    conv: nn.Conv2d, *, allow_spatial_parallel: bool = False
+) -> torch.Tensor:
     """Sum the 3x3 conv taps into the ConvTranspose2d(k4) kernel equal to nearest-2x + conv3x3(p1).
 
     The sum runs in fp32 and is rounded once to the conv's dtype, so the fold
     differs from the eager chain at rounding level. Keeps the weight's
     channels_last layout when it has one.
     """
-    if not can_fold_upsample_conv(conv):
+    if not can_fold_upsample_conv(conv, allow_spatial_parallel=allow_spatial_parallel):
         raise ValueError(f"Expected a plain Conv2d(k3, s1, p1, zeros), got {conv}")
     w = conv.weight.detach().float()  # [Cout, Cin, 3, 3]
     cout, cin = w.shape[:2]

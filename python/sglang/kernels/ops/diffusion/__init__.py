@@ -290,6 +290,8 @@ _EXPORTS: dict[str, str] = {
     "conv_bias_epilogue": "modulate.conv_bias_epilogue_triton",
     "add_projection_bias": "modulate.conv_bias_epilogue_triton",
     "can_use_conv_bias_epilogue": "modulate.conv_bias_epilogue_triton",
+    "slice_conv_bias_epilogue_nhwc": "modulate.conv_bias_epilogue_triton",
+    "can_use_slice_conv_bias_epilogue_nhwc": "modulate.conv_bias_epilogue_triton",
     "nearest_upsample_nhwc": "layout.nearest_upsample_nhwc_triton",
     "can_use_nearest_upsample_nhwc": "layout.nearest_upsample_nhwc_triton",
     "try_flux2_token_cat_nvfp4": "layout.flux2_token_cat_nvfp4_jit",
@@ -607,6 +609,7 @@ for _symbol in (
     "cat_pad_channels_last_3d",
     "dup_up3d_add",
     "conv_bias_epilogue",
+    "slice_conv_bias_epilogue_nhwc",
     "add_projection_bias",
     "nearest_upsample_nhwc",
 ):
