@@ -20,8 +20,10 @@ logger = init_logger(__name__)
 
 if current_platform.is_cuda():
     from sglang.kernels.ops.diffusion import (
+        can_use_conv_bias_epilogue,
         can_use_fused_causal_conv3d_cat_pad_cuda,
         cat_pad_channels_last_3d,
+        conv_bias_epilogue,
     )
     from sglang.kernels.ops.diffusion import (
         fused_causal_conv3d_cat_pad as fused_causal_conv3d_cat_pad_triton,
@@ -30,10 +32,50 @@ if current_platform.is_cuda():
         fused_causal_conv3d_cat_pad_cuda,
     )
 else:
+    can_use_conv_bias_epilogue = None
     can_use_fused_causal_conv3d_cat_pad_cuda = None
     cat_pad_channels_last_3d = None
+    conv_bias_epilogue = None
     fused_causal_conv3d_cat_pad_cuda = None
     fused_causal_conv3d_cat_pad_triton = None
+
+
+def _can_use_conv_bias_fast_path(
+    inp: torch.Tensor,
+    weight: torch.Tensor,
+    bias: torch.Tensor | None,
+) -> bool:
+    return (
+        bias is not None
+        and conv_bias_epilogue is not None
+        and can_use_conv_bias_epilogue is not None
+        and not torch.compiler.is_compiling()
+        and inp.is_cuda
+        and (inp.stride(1) == 1 or weight.stride(1) == 1)
+        and not (
+            torch.is_grad_enabled()
+            and (inp.requires_grad or weight.requires_grad or bias.requires_grad)
+        )
+    )
+
+
+def _apply_conv_bias_residual(
+    out: torch.Tensor,
+    bias: torch.Tensor | None,
+    residual: torch.Tensor | None = None,
+    skip_bias: bool = False,
+) -> torch.Tensor:
+    if not skip_bias and bias is not None:
+        if (
+            conv_bias_epilogue is not None
+            and can_use_conv_bias_epilogue is not None
+            and not torch.compiler.is_compiling()
+            and can_use_conv_bias_epilogue(out, bias, residual)
+        ):
+            return conv_bias_epilogue(out, bias, residual, inplace=True)
+        view_shape = (1, -1, *([1] * (out.ndim - 2)))
+        out = out.add_(bias.to(out.dtype).view(*view_shape))
+    return out if residual is None else out + residual
 
 
 _causal_conv3d_cat_pad_cuda_failed = False
@@ -652,9 +694,53 @@ class SpatialParallelConv2d(nn.Conv2d):
         self.parallel_group = parallel_group
         self.rank, self.world_size = _parallel_rank_and_world_size(parallel_group)
 
+    def _conv_with_epilogue(self, x: torch.Tensor) -> torch.Tensor:
+        if _can_use_conv_bias_fast_path(x, self.weight, self.bias):
+            out = self._conv_forward(x, self.weight, None)
+            return _apply_conv_bias_residual(out, self.bias)
+        return super().forward(x)
+
+    def _pads_halo_in_place(self, x: torch.Tensor) -> bool:
+        return (
+            cat_pad_channels_last_3d is not None
+            and self.height_halo_size > 0
+            and self.padding_mode == "zeros"
+            and not any(self._padding)
+            and x.is_cuda
+            and x.dim() == 4
+            and x.is_contiguous(memory_format=torch.channels_last)
+            and not torch.compiler.is_compiling()
+            and not (torch.is_grad_enabled() and x.requires_grad)
+            and _conv_preserves_local_height(
+                height_halo_size=self.height_halo_size,
+                height_pad_top=self.height_pad_top,
+                height_pad_bottom=self.height_pad_bottom,
+                kernel_height=self.kernel_size[-2],
+                dilation_height=self.dilation[-2],
+                stride_height=self.stride[-2],
+            )
+        )
+
     def forward(self, x):
         if spatial_parallel_decode_disabled():
             return self._direct_forward(x)
+
+        if self._pads_halo_in_place(x):
+            x_padded_5d = cat_pad_channels_last_3d(
+                x.unsqueeze(2),
+                None,
+                (0, 0, self.height_halo_size, self.height_halo_size, 0, 0),
+            )
+            if x_padded_5d is not None:
+                x_padded = x_padded_5d.squeeze(2)
+                self._halo_recv_top_buf, self._halo_recv_bottom_buf = fill_halo_rows_(
+                    x_padded,
+                    self.height_halo_size,
+                    self._halo_recv_top_buf,
+                    self._halo_recv_bottom_buf,
+                    self.parallel_group,
+                )
+                return self._conv_with_epilogue(x_padded)
 
         if any(self._padding):
             x = _pad_with_mode(x, self._padding, self.padding_mode)
@@ -662,7 +748,7 @@ class SpatialParallelConv2d(nn.Conv2d):
         return _spatial_parallel_conv_forward(
             self,
             x,
-            super().forward,
+            self._conv_with_epilogue,
             height_pad_mode=self.padding_mode,
         )
 
@@ -737,19 +823,46 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
         self.parallel_group = parallel_group
         self.rank, self.world_size = _parallel_rank_and_world_size(parallel_group)
 
-    def _pads_halo_in_place(self, x, cache_x) -> bool:
-        """whether one pass can build the conv input, halo rows included"""
+    def _conv_with_epilogue(
+        self,
+        inp: torch.Tensor,
+        residual: torch.Tensor | None = None,
+        skip_bias: bool = False,
+    ) -> torch.Tensor:
+        bias = self.bias
+        if skip_bias or bias is None:
+            out = self._conv_forward(inp, self.weight, None)
+            return out if residual is None else out + residual
+        if _can_use_conv_bias_fast_path(inp, self.weight, bias):
+            out = self._conv_forward(inp, self.weight, None)
+            return _apply_conv_bias_residual(out, bias, residual, skip_bias)
+        out = self._conv_forward(inp, self.weight, bias)
+        return out if residual is None else out + residual
+
+    def _can_use_fused_cat_pad(
+        self, x: torch.Tensor, cache_x: torch.Tensor | None
+    ) -> bool:
         return (
             cat_pad_channels_last_3d is not None
-            and self.height_halo_size > 0
             and self._halo_conv_forward is None
             and _conv3d_weight_is_channels_last_3d(self.weight)
             and current_platform.is_amp_supported()
             and not torch.compiler.is_compiling()
+            and not (
+                torch.is_grad_enabled()
+                and (x.requires_grad or (cache_x is not None and cache_x.requires_grad))
+            )
             and (
                 cache_x is None
                 or (cache_x.device == x.device and cache_x.dtype == x.dtype)
             )
+        )
+
+    def _pads_halo_in_place(self, x, cache_x) -> bool:
+        """whether one pass can build the conv input, halo rows included"""
+        return (
+            self.height_halo_size > 0
+            and self._can_use_fused_cat_pad(x, cache_x)
             and _conv_preserves_local_height(
                 height_halo_size=self.height_halo_size,
                 height_pad_top=self.height_pad_top,
@@ -760,11 +873,56 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
             )
         )
 
-    def forward(self, x, cache_x=None):
+    def forward_with_cache(
+        self,
+        x: torch.Tensor,
+        cache_x: torch.Tensor | None,
+        *,
+        keep_cache_t: int,
+        residual: torch.Tensor | None = None,
+        skip_bias: bool = False,
+    ) -> tuple[torch.Tensor, torch.Tensor] | None:
+        """Run cached causal conv in one cat+pad+cache pass plus bit-exact epilogue."""
+        if keep_cache_t <= 0 or not self._can_use_fused_cat_pad(x, cache_x):
+            return None
+        sp_disabled = spatial_parallel_decode_disabled()
         padding = list(self._padding)
-        if spatial_parallel_decode_disabled():
+        need_halo = False
+        if sp_disabled:
             padding[2] = self.height_pad_top
             padding[3] = self.height_pad_bottom
+        elif self.height_halo_size > 0:
+            if not self._pads_halo_in_place(x, cache_x):
+                return None
+            padding[2] = padding[3] = self.height_halo_size
+            need_halo = True
+        pair = cat_pad_channels_last_3d(x, cache_x, padding, keep_cache_t=keep_cache_t)
+        if pair is None:
+            return None
+        x_padded, next_cache = pair
+        if need_halo:
+            self._halo_recv_top_buf, self._halo_recv_bottom_buf = fill_halo_rows_(
+                x_padded,
+                self.height_halo_size,
+                self._halo_recv_top_buf,
+                self._halo_recv_bottom_buf,
+                self.parallel_group,
+            )
+        out = self._conv_with_epilogue(x_padded, residual=residual, skip_bias=skip_bias)
+        return out, next_cache
+
+    def forward(self, x, cache_x=None, *, residual=None, skip_bias=False):
+        padding = list(self._padding)
+        sp_disabled = spatial_parallel_decode_disabled()
+        if sp_disabled:
+            padding[2] = self.height_pad_top
+            padding[3] = self.height_pad_bottom
+            if any(padding) and self._can_use_fused_cat_pad(x, cache_x):
+                x_padded = cat_pad_channels_last_3d(x, cache_x, padding)
+                if x_padded is not None:
+                    return self._conv_with_epilogue(
+                        x_padded, residual=residual, skip_bias=skip_bias
+                    )
         elif self._pads_halo_in_place(x, cache_x):
             # one channels_last pass writes the cache frames, the shard and
             # zero halo rows; the halos then arrive in place, so the input is
@@ -779,22 +937,26 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
                     self._halo_recv_bottom_buf,
                     self.parallel_group,
                 )
-                return super().forward(x_padded)
+                return self._conv_with_epilogue(
+                    x_padded, residual=residual, skip_bias=skip_bias
+                )
             padding = list(self._padding)
+        elif (
+            self.height_halo_size == 0
+            and any(padding)
+            and self._can_use_fused_cat_pad(x, cache_x)
+        ):
+            x_padded = cat_pad_channels_last_3d(x, cache_x, padding)
+            if x_padded is not None:
+                return self._conv_with_epilogue(
+                    x_padded, residual=residual, skip_bias=skip_bias
+                )
         x = causal_conv3d_cat_pad(x, cache_x, padding)
         x = x if current_platform.is_amp_supported() else x.to(self.weight.dtype)
 
-        if spatial_parallel_decode_disabled():
+        if sp_disabled:
             x = _match_conv3d_input_format(x, self.weight)
-            return F.conv3d(
-                x,
-                self.weight,
-                self.bias,
-                self.stride,
-                (0, 0, 0),
-                self.dilation,
-                self.groups,
-            )
+            return self._conv_with_epilogue(x, residual=residual, skip_bias=skip_bias)
 
         # Bind ``super().forward`` lazily: doing it unconditionally costs two
         # extra Dynamo frames per conv when the ROCm hook is what runs.  The
@@ -802,16 +964,26 @@ class SpatialParallelCausalConv3d(nn.Conv3d):
         # check.
         if self._halo_conv_forward is not None:
             conv_forward = self._halo_conv_forward
-        else:
-            conv_forward = super().forward
+            out = _spatial_parallel_conv_forward(
+                self,
+                x,
+                conv_forward,
+                height_pad_mode="zeros",
+                match_conv3d_format=True,
+            )
+            return out if residual is None else out + residual
 
-        return _spatial_parallel_conv_forward(
+        def conv_forward(inp):
+            return self._conv_with_epilogue(inp, residual=None, skip_bias=skip_bias)
+
+        out = _spatial_parallel_conv_forward(
             self,
             x,
             conv_forward,
             height_pad_mode="zeros",
             match_conv3d_format=True,
         )
+        return out if residual is None else out + residual
 
 
 class SpatialParallelConv3d(nn.Conv3d):

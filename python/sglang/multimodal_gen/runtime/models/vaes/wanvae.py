@@ -192,6 +192,19 @@ def _run_cached_causal_conv(
         if pair is not None:
             inp, cache_list[idx] = pair
             return conv._conv_with_epilogue(inp, residual, skip_bias)
+    if isinstance(conv, SpatialParallelCausalConv3d) and (
+        payload is None or (payload.device == x.device and payload.dtype == x.dtype)
+    ):
+        result = conv.forward_with_cache(
+            x,
+            payload,
+            keep_cache_t=CACHE_T,
+            residual=residual,
+            skip_bias=skip_bias,
+        )
+        if result is not None:
+            out, cache_list[idx] = result
+            return out
     # Original aten path (bit-identical bookkeeping).
     cache_x = x[:, :, -CACHE_T:, :, :].clone()
     if cache_x.shape[2] < 2 and payload is not None:
@@ -205,7 +218,7 @@ def _run_cached_causal_conv(
             [torch.zeros_like(cache_x).to(cache_x.device), cache_x],
             dim=2,
         )
-    if isinstance(conv, WanCausalConv3d):
+    if isinstance(conv, (WanCausalConv3d, SpatialParallelCausalConv3d)):
         out = conv(x, payload, residual=residual, skip_bias=skip_bias)
     else:
         out = conv(x, payload)
@@ -388,7 +401,7 @@ class WanCausalConv3d(nn.Conv3d):
         bias = self.bias
         if not skip_bias and bias is not None:
             if can_use_conv_bias_epilogue(out, bias, residual):
-                return conv_bias_epilogue(out, bias, residual)
+                return conv_bias_epilogue(out, bias, residual, inplace=True)
             out = out.add_(bias.to(out.dtype).view(1, -1, 1, 1, 1))
         return out if residual is None else out + residual
 
@@ -588,7 +601,11 @@ def residual_block_forward(self, x):
 
     # conv1's bias is deferred into norm2 (fused RMSNorm+SiLU absorbs it in
     # the same pass; the eager norm adds it first with the same arithmetic).
-    defer_bias = isinstance(self.conv1, WanCausalConv3d) and self.conv1.bias is not None
+    defer_bias = (
+        isinstance(self.conv1, (WanCausalConv3d, SpatialParallelCausalConv3d))
+        and getattr(self.conv1, "_halo_conv_forward", None) is None
+        and self.conv1.bias is not None
+    )
     _feat_cache = feat_cache.get()
     _feat_idx = feat_idx.get()
     if _feat_cache is not None:
@@ -620,7 +637,7 @@ def residual_block_forward(self, x):
         feat_cache.set(_feat_cache)
         feat_idx.set(_feat_idx)
     else:
-        if isinstance(self.conv2, WanCausalConv3d):
+        if isinstance(self.conv2, (WanCausalConv3d, SpatialParallelCausalConv3d)):
             x = self.conv2(x, residual=h)
         else:
             x = self.conv2(x) + h
