@@ -18,8 +18,11 @@ from sglang.multimodal_gen import envs
 from sglang.multimodal_gen.runtime.layers.activation import SiluAndMul
 from sglang.multimodal_gen.runtime.layers.layernorm import RMSNorm
 from sglang.multimodal_gen.runtime.platforms import current_platform
+from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
 
 from .attention import Attention
+
+logger = init_logger(__name__)
 
 
 def _vit_norm_input(module, hidden_states):
@@ -36,6 +39,37 @@ def _scaled_residual_add(residual, x, scale):
 @functools.lru_cache(maxsize=1)
 def _is_sm120() -> bool:
     return bool(current_platform.is_sm120())
+
+
+_SM10X_FUSED_SWIGLU_MIN_M = 2048
+_SM10X_FUSED_SWIGLU_MIN_K = 1024
+_SM10X_FUSED_SWIGLU_MIN_TWO_N = 2048
+
+
+@functools.lru_cache(maxsize=16)
+def _is_sm10x_cuda_device(device_index: int) -> bool:
+    if not torch.cuda.is_available() or torch.version.hip is not None:
+        return False
+    return torch.cuda.get_device_capability(device_index) in ((10, 0), (10, 3))
+
+
+@functools.lru_cache(maxsize=1)
+def _get_quack_swiglu_kernel():
+    try:
+        from quack.gemm_config import GemmConfig
+        from quack.gemm_interface import gemm_gated
+    except ImportError:
+        return None
+    config = GemmConfig(
+        tile_m=256,
+        tile_n=256,
+        cluster_m=2,
+        cluster_n=1,
+        is_dynamic_persistent=True,
+        max_swizzle_size=8,
+        device_capacity=10,
+    )
+    return gemm_gated, config
 
 
 def _unfused_bias_linear(
@@ -98,8 +132,103 @@ class FeedForward(nn.Module):
         )
 
         self.w2 = nn.Linear(inner_dim, dim_out, bias=bias)
+        self._sgl_fused_swiglu_failed = False
 
-    def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+    def _try_sm10x_fused_swiglu(
+        self, hidden_states: torch.Tensor
+    ) -> torch.Tensor | None:
+        if (
+            self._sgl_fused_swiglu_failed
+            or not self.use_gated
+            or not isinstance(self.act_fn, nn.SiLU)
+            or type(self.w1) is not nn.Linear
+            or self.w1._forward_hooks
+            or self.w1._forward_pre_hooks
+            or torch.is_grad_enabled()
+            or torch.compiler.is_compiling()
+            or not hidden_states.is_cuda
+            or torch.version.hip is not None
+        ):
+            return None
+        device = hidden_states.device
+        dev_idx = 0 if device.index is None else int(device.index)
+        if not _is_sm10x_cuda_device(dev_idx):
+            return None
+        weight = self.w1.weight
+        if (
+            not weight.is_cuda
+            or weight.device != device
+            or weight.dtype not in (torch.float16, torch.bfloat16)
+            or not weight.is_contiguous()
+        ):
+            return None
+        bias = self.w1.bias
+        if bias is not None and (
+            not bias.is_cuda
+            or bias.device != device
+            or bias.dtype != weight.dtype
+            or not bias.is_contiguous()
+        ):
+            return None
+        two_n, k = weight.shape
+        if (
+            two_n % 2 != 0
+            or k < _SM10X_FUSED_SWIGLU_MIN_K
+            or two_n < _SM10X_FUSED_SWIGLU_MIN_TWO_N
+            or k % 16 != 0
+            or (two_n // 2) % 16 != 0
+        ):
+            return None
+        if hidden_states.shape[-1] != k:
+            return None
+        m = hidden_states.numel() // k
+        if m < _SM10X_FUSED_SWIGLU_MIN_M:
+            return None
+        x = hidden_states
+        if x.dtype != weight.dtype:
+            if (
+                torch.is_autocast_enabled("cuda")
+                and torch.get_autocast_dtype("cuda") == weight.dtype
+            ):
+                x = x.to(weight.dtype)
+            else:
+                return None
+        quack_kernel = _get_quack_swiglu_kernel()
+        if quack_kernel is None:
+            return None
+        gemm_gated, config = quack_kernel
+        x_2d = x.reshape(m, k)
+        if not x_2d.is_contiguous():
+            x_2d = x_2d.contiguous()
+        concat_layout = ("B", "bias") if bias is not None else ("B",)
+        try:
+            _, act = gemm_gated(
+                x_2d,
+                weight.t(),
+                bias=bias,
+                activation="swiglu",
+                store_preact=False,
+                concat_layout=concat_layout,
+                tuned=False,
+                config=config,
+            )
+        except RuntimeError as e:
+            logger.warning_once(
+                "MiniMax-H3 VAE: SM10x fused w1+SwiGLU failed (%s); falling back to unfused FeedForward.",
+                e,
+            )
+            self._sgl_fused_swiglu_failed = True
+            return None
+        return act.view(*hidden_states.shape[:-1], two_n // 2)
+
+    def forward(
+        self, hidden_states: torch.Tensor, *, use_fused_swiglu: bool = False
+    ) -> torch.Tensor:
+        if use_fused_swiglu:
+            fused = self._try_sm10x_fused_swiglu(hidden_states)
+            if fused is not None:
+                return _unfused_bias_linear(self.w2, fused)
+
         hidden_states = self.w1(hidden_states)
 
         if self.use_gated:
@@ -265,7 +394,11 @@ class TransformerBlock(nn.Module):
                 self.norm2.eps,
                 out_dtype=out_dtype or torch.float32,
             )
-            pending = self.ff(normed)
+            pending = (
+                self.ff(normed, use_fused_swiglu=True)
+                if type(self.ff) is FeedForward
+                else self.ff(normed)
+            )
             # the next block consumes this scale after offload post-hooks release
             # this block's storage, so keep an independent copy across that boundary
             scale = self.scale2.clone() if self._forward_hooks else self.scale2

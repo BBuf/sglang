@@ -35,6 +35,29 @@ def _autocast_disabled(tensor: torch.Tensor):
     )
 
 
+def _can_use_tf32_proj_out(module: nn.Module, hidden_states: torch.Tensor) -> bool:
+    gate = getattr(module, "_sgl_gate", None)
+    if (
+        gate is None
+        or not gate.enabled
+        or not hidden_states.is_cuda
+        or torch.version.hip is not None
+        or torch.is_grad_enabled()
+        or torch.compiler.is_compiling()
+        or not torch.backends.cudnn.allow_tf32
+    ):
+        return False
+    proj_out = getattr(module, "proj_out", None)
+    if (
+        type(proj_out) is not nn.Linear
+        or proj_out.weight.dtype != torch.float32
+        or proj_out._forward_hooks
+        or proj_out._forward_pre_hooks
+    ):
+        return False
+    return torch.cuda.get_device_capability(hidden_states.device)[0] >= 8
+
+
 def _fused_blocks_available(blocks, hidden_states) -> bool:
     if not (current_platform.is_cuda() or current_platform.is_rocm()):
         return False
@@ -461,10 +484,21 @@ class ViT3DDecoder(ViTBase):
 
         hidden_states = self.apply_mask_postprocess(hidden_states, num_patches)
 
+        use_tf32_proj = _can_use_tf32_proj_out(self, hidden_states)
         with _autocast_disabled(hidden_states):
-            output = _linear_with_module_dtype(
-                self.proj_out, hidden_states, hidden_states.dtype
-            )
+            if use_tf32_proj:
+                prev_precision = torch.get_float32_matmul_precision()
+                torch.set_float32_matmul_precision("high")
+                try:
+                    output = _linear_with_module_dtype(
+                        self.proj_out, hidden_states, hidden_states.dtype
+                    )
+                finally:
+                    torch.set_float32_matmul_precision(prev_precision)
+            else:
+                output = _linear_with_module_dtype(
+                    self.proj_out, hidden_states, hidden_states.dtype
+                )
 
         output = output[:, :num_patches, :]
 
