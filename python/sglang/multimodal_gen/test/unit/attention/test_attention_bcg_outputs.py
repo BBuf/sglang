@@ -98,6 +98,30 @@ class TestAttentionBCGOutputs(unittest.TestCase):
             self.assertEqual(
                 run(attention, q, q, q, None, num_replicated_prefix=4), "captured"
             )
+            self.assertEqual(
+                run(
+                    attention,
+                    q,
+                    q,
+                    q,
+                    None,
+                    num_replicated_prefix=0,
+                    num_replicated_suffix=0,
+                    skip_sequence_parallel_override=False,
+                ),
+                "captured",
+            )
+            self.assertEqual(
+                run(
+                    attention,
+                    q,
+                    q,
+                    q,
+                    None,
+                    skip_sequence_parallel_override=True,
+                ),
+                "captured",
+            )
             self.assertEqual(run(attention, q, q, q, None, 4), "captured")
             self.assertEqual(run(attention, q, q, q, q), "break")
             self.assertEqual(run(attention, q, q, q, seq_lens=[32]), "break")
@@ -144,6 +168,87 @@ class TestAttentionBCGOutputs(unittest.TestCase):
         self.assertEqual(replicated_output.shape, replicated_q.shape)
         self.assertTrue(torch.all(output == 2))
         self.assertTrue(torch.all(replicated_output == 2))
+
+    def test_should_capture_cudnn_dense_attention_guards(self):
+        cap = lambda maj, min_: SimpleNamespace(major=maj, minor=min_)
+        ok_args = SimpleNamespace(
+            enable_breakable_cuda_graph=True,
+            lora_path=None,
+            lora_paths=None,
+            allow_request_lora_paths=False,
+            dit_cpu_offload=False,
+            dit_layerwise_offload=False,
+        )
+        with (
+            patch.object(layer.current_platform, "is_cuda", return_value=True),
+            patch.object(
+                layer.current_platform,
+                "get_device_capability",
+                return_value=cap(12, 0),
+            ),
+            patch.object(layer, "model_parallel_is_initialized", return_value=True),
+            patch.object(layer, "get_world_size", return_value=1),
+            patch.object(
+                layer.server_args_module, "get_global_server_args", return_value=ok_args
+            ),
+        ):
+            self.assertEqual(layer.should_capture_cudnn_dense_attention(), "cudnn")
+            self.assertFalse(layer.should_capture_cudnn_dense_attention(object()))
+
+        # SM100 and SM103 enable; SM90 and non-CUDA (e.g. ROCm) stay False.
+        for is_cuda, capability, expected in (
+            (True, cap(10, 0), "cudnn"),
+            (True, cap(10, 3), "cudnn"),
+            (True, cap(12, 0), "cudnn"),
+            (True, cap(9, 0), False),
+            (False, cap(12, 0), False),
+            (True, None, False),
+        ):
+            with (
+                patch.object(layer.current_platform, "is_cuda", return_value=is_cuda),
+                patch.object(
+                    layer.current_platform,
+                    "get_device_capability",
+                    return_value=capability,
+                ),
+                patch.object(
+                    layer, "model_parallel_is_initialized", return_value=False
+                ),
+                patch.object(
+                    layer.server_args_module,
+                    "get_global_server_args",
+                    return_value=ok_args,
+                ),
+            ):
+                self.assertEqual(layer.should_capture_cudnn_dense_attention(), expected)
+
+        # Multi-GPU, LoRA, offload, and disabled BCG stay False.
+        for world_size, overrides in (
+            (2, {}),
+            (1, {"enable_breakable_cuda_graph": False}),
+            (1, {"lora_path": "adapter"}),
+            (1, {"lora_paths": ["a"]}),
+            (1, {"allow_request_lora_paths": True}),
+            (1, {"dit_cpu_offload": True}),
+            (1, {"dit_layerwise_offload": True}),
+        ):
+            bad_args = SimpleNamespace(**{**vars(ok_args), **overrides})
+            with (
+                patch.object(layer.current_platform, "is_cuda", return_value=True),
+                patch.object(
+                    layer.current_platform,
+                    "get_device_capability",
+                    return_value=cap(12, 0),
+                ),
+                patch.object(layer, "model_parallel_is_initialized", return_value=True),
+                patch.object(layer, "get_world_size", return_value=world_size),
+                patch.object(
+                    layer.server_args_module,
+                    "get_global_server_args",
+                    return_value=bad_args,
+                ),
+            ):
+                self.assertFalse(layer.should_capture_cudnn_dense_attention())
 
 
 if __name__ == "__main__":

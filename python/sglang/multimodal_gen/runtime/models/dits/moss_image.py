@@ -64,7 +64,10 @@ from sglang.multimodal_gen.runtime.distributed.sp_shard_utils import (
     tail_attn_meta,
 )
 from sglang.multimodal_gen.runtime.layers.attention import USPAttention
-from sglang.multimodal_gen.runtime.layers.attention.layer import LocalAttention
+from sglang.multimodal_gen.runtime.layers.attention.layer import (
+    LocalAttention,
+    should_capture_cudnn_dense_attention,
+)
 from sglang.multimodal_gen.runtime.managers.memory_managers.layerwise_offload import (
     LayerwiseOffloadableModuleMixin,
 )
@@ -298,6 +301,7 @@ class _Block(nn.Module):
                 AttentionBackendEnum.TORCH_SDPA,
             },
             compute_dtype=torch.bfloat16,
+            capture_dense_attention=should_capture_cudnn_dense_attention(),
         )
         self.norm1, self.norm2 = _RMSNorm(dim), _RMSNorm(dim)
         self.q_norm, self.k_norm = _RMSNorm(dim // heads), _RMSNorm(dim // heads)

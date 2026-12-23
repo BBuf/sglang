@@ -20,6 +20,8 @@ def _requires_exact_shape(current_model: Any, call_kwargs: dict) -> bool:
         return True
     if transformer_class_name_matches(current_model, "mingimage"):
         return True
+    if transformer_class_name_matches(current_model, "mossimagetransformer"):
+        return True
     # LongCat's unmasked joint sequence includes a variable VL prefix for edits
     return (
         "encoder_hidden_states" in call_kwargs

@@ -43,6 +43,8 @@ from sglang.multimodal_gen.runtime.distributed.parallel_state import (
     get_sp_world_size,
     get_ulysses_parallel_rank,
     get_ulysses_parallel_world_size,
+    get_world_size,
+    model_parallel_is_initialized,
 )
 
 # a module import: it imports this package back, so its names resolve at call time
@@ -2924,8 +2926,44 @@ def _safe_sequence_parallel_world_size() -> int:
         return 1
 
 
+def should_capture_cudnn_dense_attention(
+    quant_config: Any = None,
+) -> Literal["cudnn"] | bool:
+    """Return "cudnn" when single-GPU SM100+ BCG can capture dense cuDNN SDPA."""
+    if quant_config is not None or not current_platform.is_cuda():
+        return False
+    capability = current_platform.get_device_capability()
+    if capability is None or capability.major < 10:
+        return False
+    if model_parallel_is_initialized() and get_world_size() != 1:
+        return False
+    try:
+        args = server_args_module.get_global_server_args()
+    except ValueError:
+        return False
+    if (
+        args.enable_breakable_cuda_graph
+        and args.lora_path is None
+        and not args.lora_paths
+        and not args.allow_request_lora_paths
+        and not args.dit_cpu_offload
+        and not args.dit_layerwise_offload
+    ):
+        return "cudnn"
+    return False
+
+
 def _captures_cudnn_attention(
-    layer, q, k, v, attn_mask=None, num_replicated_prefix=0, *other_args, **options
+    layer,
+    q,
+    k,
+    v,
+    attn_mask=None,
+    num_replicated_prefix=0,
+    *other_args,
+    num_replicated_suffix=0,
+    skip_sequence_parallel_override=False,
+    **options,
 ):
     # FLUX.2 passes the text prefix length even on one rank. Additional USP
     # layouts (including positional mask metadata) retain their eager break.

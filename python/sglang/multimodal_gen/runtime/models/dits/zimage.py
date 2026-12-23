@@ -29,6 +29,9 @@ from sglang.multimodal_gen.runtime.layers.attention import (
 from sglang.multimodal_gen.runtime.layers.attention.backends.skip_softmax import (
     get_request_skip_softmax_params,
 )
+from sglang.multimodal_gen.runtime.layers.attention.layer import (
+    should_capture_cudnn_dense_attention,
+)
 from sglang.multimodal_gen.runtime.layers.layernorm import (
     apply_qk_norm,
     apply_qk_norm_with_optional_rope,
@@ -404,6 +407,7 @@ class ZImageAttention(nn.Module):
             dropout_rate=0,
             softmax_scale=None,
             causal=False,
+            capture_dense_attention=should_capture_cudnn_dense_attention(quant_config),
         )
 
         self.rotary_emb = RotaryEmbedding(
