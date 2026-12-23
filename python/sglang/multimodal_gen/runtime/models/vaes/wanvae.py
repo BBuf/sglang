@@ -1619,16 +1619,119 @@ class WanDecoder3d(nn.Module):
         _feat_idx = feat_idx.get()
         if _feat_cache is not None:
             idx = _feat_idx
-            x = _run_cached_causal_conv(self.conv_out, x, _feat_cache, idx)
+            x = _run_decoder_conv_out(self.conv_out, x, _feat_cache, idx)
             _feat_idx += 1
             feat_cache.set(_feat_cache)
             feat_idx.set(_feat_idx)
         else:
-            x = self.conv_out(x)
+            x = _run_decoder_conv_out_uncached(self.conv_out, x)
 
         if self.use_parallel_decode and self.world_size > 1:
             x = gather_and_trim_height(x, expected_height)
         return x
+
+
+_wan_conv_out_gemm_enabled: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "wan_conv_out_gemm_enabled", default=False
+)
+
+
+@contextmanager
+def _use_wan_conv_out_gemm(enabled: bool):
+    token = _wan_conv_out_gemm_enabled.set(enabled)
+    try:
+        yield
+    finally:
+        _wan_conv_out_gemm_enabled.reset(token)
+
+
+def _try_run_conv_out_fast(
+    conv: nn.Module,
+    x: torch.Tensor,
+    payload: torch.Tensor | None,
+) -> torch.Tensor | None:
+    if not _wan_conv_out_gemm_enabled.get():
+        return None
+    if conv.stride != (1, 1, 1) or conv.dilation != (1, 1, 1) or conv.groups != 1:
+        return None
+    if type(conv) is WanCausalConv3d:
+        if conv._padding != (1, 1, 1, 1, 2, 0):
+            return None
+        parallel_group = None
+    elif isinstance(conv, SpatialParallelCausalConv3d):
+        if conv._padding[4:] != (2, 0) or conv._padding[:2] != (1, 1):
+            return None
+        if spatial_parallel_decode_disabled():
+            if conv.height_pad_top != 1 or conv.height_pad_bottom != 1:
+                return None
+            parallel_group = None
+        else:
+            if not conv._pads_halo_in_place(x, payload):
+                return None
+            if (
+                conv.height_halo_size != 1
+                or conv.height_pad_top != 1
+                or conv.height_pad_bottom != 1
+            ):
+                return None
+            if conv.parallel_group is not None:
+                parallel_group = conv.parallel_group
+            else:
+                from sglang.multimodal_gen.runtime.distributed.parallel_state import (
+                    get_decode_parallel_group_coordinator,
+                )
+
+                parallel_group = get_decode_parallel_group_coordinator()
+            if parallel_group is not None and parallel_group.world_size <= 1:
+                parallel_group = None
+    else:
+        return None
+
+    from sglang.kernels.ops.diffusion.conv.wan_conv_out_gemm import (
+        try_wan_conv_out_gemm,
+    )
+
+    return try_wan_conv_out_gemm(
+        x,
+        conv.weight,
+        conv.bias,
+        cache_x=payload,
+        parallel_group=parallel_group,
+    )
+
+
+def _run_decoder_conv_out(
+    conv: nn.Module,
+    x: torch.Tensor,
+    cache_list: list,
+    idx: int,
+) -> torch.Tensor:
+    cache = cache_list[idx]
+    is_rep = isinstance(cache, str)
+    payload = None if is_rep else _cache_payload(cache)
+    out = _try_run_conv_out_fast(conv, x, payload)
+    if out is not None:
+        cache_x = x[:, :, -CACHE_T:, :, :].clone(memory_format=torch.channels_last_3d)
+        if cache_x.shape[2] < 2 and payload is not None:
+            cache_x = torch.cat(
+                [payload[:, :, -1:, :, :].to(cache_x.device), cache_x],
+                dim=2,
+            ).contiguous(memory_format=torch.channels_last_3d)
+        elif cache_x.shape[2] < 2 and is_rep:
+            cache_x = torch.cat(
+                [torch.zeros_like(cache_x), cache_x],
+                dim=2,
+            ).contiguous(memory_format=torch.channels_last_3d)
+        cache_list[idx] = cache_x
+        return out
+    return _run_cached_causal_conv(conv, x, cache_list, idx)
+
+
+def _run_decoder_conv_out_uncached(conv: nn.Module, x: torch.Tensor) -> torch.Tensor:
+    out = _try_run_conv_out_fast(conv, x, None)
+    if out is not None:
+        return out
+    return conv(x)
 
 
 def patchify(x, patch_size):
@@ -2215,7 +2318,12 @@ class AutoencoderKLWan(ParallelTiledVAE):
                     if self._should_use_spatial_parallel_decode(z)
                     else disable_spatial_parallel_decode()
                 )
-                with spatial_context:
+                from sglang.multimodal_gen.runtime.models.vaes.fast_path_gate import (
+                    vae_fast_path_state,
+                )
+
+                conv_out_fast, _ = vae_fast_path_state(self)
+                with spatial_context, _use_wan_conv_out_gemm(conv_out_fast):
                     with forward_context(
                         feat_cache_arg=self._feat_map, feat_idx_arg=self._conv_idx
                     ):
