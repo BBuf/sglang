@@ -47,6 +47,10 @@ def _eager():
         can_use_pixel_norm_silu=None,
         conv_bias_epilogue=None,
         can_use_conv_bias_epilogue=None,
+        ltx2_vae_norm_silu_pad3d=None,
+        can_use_ltx2_vae_norm_silu_pad3d=None,
+        ltx2_vae_pad3d_ndhwc=None,
+        can_use_ltx2_vae_pad3d_ndhwc=None,
     ):
         yield
 
@@ -306,3 +310,162 @@ def test_timestep_conditioned_block_keeps_the_eager_chain():
             ref = block(x, temb)
     assert not norms
     assert torch.equal(out, ref)
+
+
+NORM_PAD3D_PRECISIONS = [
+    (torch.bfloat16, None),
+    (torch.float16, None),
+    (torch.bfloat16, torch.bfloat16),
+    (torch.float16, torch.float16),
+    (torch.float32, torch.bfloat16),
+    (torch.float32, None),
+]
+
+
+@cuda_only
+@pytest.mark.parametrize("channels", [128, 256, 512])
+@pytest.mark.parametrize("x_dtype,autocast_dtype", NORM_PAD3D_PRECISIONS)
+@pytest.mark.parametrize("spatial_padding_mode", ["reflect", "zeros"])
+@pytest.mark.parametrize("causal", [True, False])
+def test_norm_silu_pad3d_production_channels_match_eager(
+    channels, x_dtype, autocast_dtype, spatial_padding_mode, causal
+):
+    torch.manual_seed(0)
+    conv = _module(
+        LTX2VideoCausalConv3d(
+            channels,
+            channels,
+            spatial_padding_mode=spatial_padding_mode,
+        ),
+        _weight_dtype(x_dtype, autocast_dtype),
+    )
+    norm = PerChannelRMSNorm()
+    x = _x((1, channels, 3, 6, 8), x_dtype, channels_last=True)
+    residual = _x((1, channels, 3, 6, 8), _weight_dtype(x_dtype, autocast_dtype), True)
+    with _precision(autocast_dtype):
+        with _eager():
+            ref = conv(F.silu(norm(x)), causal=causal) + residual
+        with _counting("ltx2_vae_norm_silu_pad3d") as fused_calls:
+            out = conv(x, causal=causal, norm=norm, residual=residual)
+    assert len(fused_calls) == 1
+    assert not vae_module._NORM_PAD3D_FUSION.disabled
+    assert out.stride() == ref.stride()
+    assert torch.equal(out, ref)
+
+
+@cuda_only
+@pytest.mark.parametrize("autocast_dtype", [None, torch.bfloat16])
+@pytest.mark.parametrize("spatial_padding_mode", ["reflect", "zeros"])
+def test_norm_silu_pad3d_timestep_conditioned_block_matches_eager(
+    autocast_dtype, spatial_padding_mode
+):
+    torch.manual_seed(0)
+    block = _module(
+        LTX2VideoResnetBlock3d(
+            128,
+            128,
+            timestep_conditioning=True,
+            spatial_padding_mode=spatial_padding_mode,
+        ),
+        torch.bfloat16,
+    )
+    x = _x((1, 128, 3, 6, 8), torch.bfloat16, channels_last=True)
+    temb = torch.randn(1, 512, 1, 1, 1, device="cuda", dtype=torch.bfloat16)
+    with _precision(autocast_dtype):
+        with _eager():
+            ref = block(x, temb)
+        with _counting("ltx2_vae_norm_silu_pad3d") as fused_calls:
+            out = block(x, temb)
+    assert len(fused_calls) == 2
+    assert not vae_module._NORM_PAD3D_FUSION.disabled
+    assert out.stride() == ref.stride()
+    assert torch.equal(out, ref)
+
+
+@cuda_only
+@pytest.mark.parametrize("batch_size", [1, 2])
+@pytest.mark.parametrize("spatial_padding_mode", ["reflect", "zeros"])
+def test_norm_silu_pad3d_streamed_cache_matches_eager(batch_size, spatial_padding_mode):
+    torch.manual_seed(0)
+    conv = _module(
+        LTX2VideoCausalConv3d(128, 128, spatial_padding_mode=spatial_padding_mode),
+        torch.bfloat16,
+    )
+    norm = PerChannelRMSNorm()
+    chunks = [_x((batch_size, 128, t, 6, 8), torch.bfloat16, True) for t in (1, 2, 1)]
+    cache, ref_cache = {}, {}
+    with torch.no_grad():
+        for chunk in chunks:
+            with _eager():
+                ref = conv(
+                    F.silu(norm(chunk)),
+                    causal=True,
+                    conv_cache=ref_cache,
+                    cache_key="conv",
+                )
+            with _counting("ltx2_vae_norm_silu_pad3d") as fused_calls:
+                out = conv(
+                    chunk,
+                    causal=True,
+                    conv_cache=cache,
+                    cache_key="conv",
+                    norm=norm,
+                )
+            assert len(fused_calls) == 1
+            assert torch.equal(out, ref)
+            assert torch.equal(cache["conv"], ref_cache["conv"])
+
+
+@cuda_only
+def test_norm_silu_pad3d_forward_hooks_bypass_fusion():
+    torch.manual_seed(0)
+    block = _module(
+        LTX2VideoResnetBlock3d(128, 128, spatial_padding_mode="reflect"),
+        torch.bfloat16,
+    )
+    x = _x((1, 128, 3, 6, 8), torch.bfloat16, True)
+    hook_hits = []
+    h1 = block.norm1.register_forward_hook(lambda m, inp, out: hook_hits.append("n1"))
+    h2 = block.nonlinearity.register_forward_hook(
+        lambda m, inp, out: hook_hits.append("act")
+    )
+    try:
+        with torch.no_grad():
+            with _eager():
+                ref = block(x)
+            hook_hits.clear()
+            with _counting("ltx2_vae_norm_silu_pad3d") as fused_calls:
+                out = block(x)
+        assert not fused_calls
+        assert hook_hits == ["n1", "act", "act"]
+        assert torch.equal(out, ref)
+    finally:
+        h1.remove()
+        h2.remove()
+
+
+@cuda_only
+def test_norm_pad3d_mismatching_kernel_falls_back_to_eager():
+    torch.manual_seed(0)
+    conv = _module(
+        LTX2VideoCausalConv3d(128, 128, spatial_padding_mode="reflect"),
+        torch.bfloat16,
+    )
+    norm = PerChannelRMSNorm()
+    x = _x((1, 128, 3, 6, 8), torch.bfloat16, True)
+
+    def wrong(x, out, *args, **kwargs):
+        return out.fill_(1.0)
+
+    gate = BitExactFusionGate("test LTX norm pad3d", per_signature=True)
+    with torch.no_grad():
+        with _eager():
+            ref = conv(F.silu(norm(x)))
+        with mock.patch.multiple(
+            vae_module,
+            ltx2_vae_norm_silu_pad3d=wrong,
+            _NORM_PAD3D_FUSION=gate,
+        ):
+            assert torch.equal(conv(x, norm=norm), ref)
+            assert gate.disabled
+            assert torch.equal(conv(x, norm=norm), ref)

@@ -49,19 +49,42 @@ if current_platform.is_cuda():
         can_use_conv_bias_epilogue = None
         pixel_norm_silu = None
         can_use_pixel_norm_silu = None
+    try:
+        from sglang.kernels.ops.diffusion.norm.ltx2_vae_norm_pad_jit import (
+            can_use_ltx2_vae_norm_silu_pad3d,
+            can_use_ltx2_vae_pad3d_ndhwc,
+            ltx2_vae_norm_silu_pad3d,
+            ltx2_vae_pad3d_ndhwc,
+        )
+    except ImportError:  # pragma: no cover
+        ltx2_vae_norm_silu_pad3d = None
+        can_use_ltx2_vae_norm_silu_pad3d = None
+        ltx2_vae_pad3d_ndhwc = None
+        can_use_ltx2_vae_pad3d_ndhwc = None
 else:
     conv_bias_epilogue = None
     can_use_conv_bias_epilogue = None
     pixel_norm_silu = None
     can_use_pixel_norm_silu = None
+    ltx2_vae_norm_silu_pad3d = None
+    can_use_ltx2_vae_norm_silu_pad3d = None
+    ltx2_vae_pad3d_ndhwc = None
+    can_use_ltx2_vae_pad3d_ndhwc = None
 
 logger = init_logger(__name__)
 
-# Bit-exact by construction; the gate only catches a platform whose aten
+# Bit-exact by construction; the gates only catch a platform whose aten
 # dispatch differs from the one the kernel replays.
 _NORM_SILU_FUSION = BitExactFusionGate(
     "LTX video VAE pixel norm + SiLU", per_signature=True
 )
+_NORM_PAD3D_FUSION = BitExactFusionGate(
+    "LTX video VAE norm + SiLU + pad3d", per_signature=True
+)
+
+
+def _module_has_hooks(module: nn.Module) -> bool:
+    return bool(module._forward_hooks or module._forward_pre_hooks)
 
 
 @lru_cache(maxsize=128)
@@ -128,6 +151,20 @@ def _norm_chain_conv_dtype(x: torch.Tensor) -> Optional[torch.dtype]:
         dtype = torch.get_autocast_dtype(x.device.type)
         return dtype if dtype in (torch.bfloat16, torch.float16) else None
     return torch.float32 if x.dtype == torch.float32 else None
+
+
+def _norm_pad3d_spec(x: torch.Tensor) -> Optional[tuple[torch.dtype, bool]]:
+    """Return ``(conv_input_dtype, fp32_chain)`` for single-pass norm+SiLU+pad3d."""
+    if torch.is_autocast_enabled(x.device.type):
+        dtype = torch.get_autocast_dtype(x.device.type)
+        if dtype in (torch.bfloat16, torch.float16):
+            return dtype, True
+        return None
+    if x.dtype == torch.float32:
+        return torch.float32, True
+    if x.dtype in (torch.bfloat16, torch.float16):
+        return x.dtype, False
+    return None
 
 
 # Like LTXCausalConv3d, but whether causal inference is performed can be specified at runtime
@@ -222,6 +259,7 @@ class LTX2VideoCausalConv3d(nn.Module):
             pixel_norm_silu is None
             or type(norm) is not PerChannelRMSNorm
             or norm.channel_dim != 1
+            or _module_has_hooks(norm)
             or not hidden_states.is_cuda
         ):
             return None
@@ -274,11 +312,163 @@ class LTX2VideoCausalConv3d(nn.Module):
             conv_cache[cache_key] = padded[:, :, -left:].detach().clone()
         return padded
 
+    def _norm_silu_pad3d(
+        self,
+        hidden_states: torch.Tensor,
+        norm: nn.Module,
+        causal: bool,
+        conv_cache: Optional[dict],
+        cache_key: Optional[str],
+        mod_scale_factor: Optional[torch.Tensor] = None,
+        mod_shift: Optional[torch.Tensor] = None,
+    ) -> Optional[tuple[torch.Tensor, bool]]:
+        """Single-pass bit-exact ``norm [+ mod] + SiLU + temporal/reflect pad3d``."""
+        if (
+            ltx2_vae_norm_silu_pad3d is None
+            or type(norm) is not PerChannelRMSNorm
+            or norm.channel_dim != 1
+            or _module_has_hooks(norm)
+            or not hidden_states.is_cuda
+        ):
+            return None
+        spec = _norm_pad3d_spec(hidden_states)
+        if spec is None:
+            return None
+        out_dtype, fp32_chain = spec
+        b, c, t, h, w = hidden_states.shape
+        sf_2d: Optional[torch.Tensor] = None
+        sh_2d: Optional[torch.Tensor] = None
+        if mod_scale_factor is not None or mod_shift is not None:
+            if (
+                mod_scale_factor is None
+                or mod_shift is None
+                or mod_scale_factor.shape != (b, c, 1, 1, 1)
+                or mod_shift.shape != (b, c, 1, 1, 1)
+            ):
+                return None
+            sf_2d = mod_scale_factor.reshape(b, c)
+            sh_2d = mod_shift.reshape(b, c)
+
+        time_kernel_size = self.kernel_size[0]
+        if causal:
+            left, right = time_kernel_size - 1, 0
+        else:
+            left = right = (time_kernel_size - 1) // 2
+
+        fuse_reflect = self.conv.padding_mode == "reflect"
+        if fuse_reflect:
+            _, h_pad, w_pad = self.conv.padding
+        else:
+            h_pad, w_pad = 0, 0
+
+        if not can_use_ltx2_vae_norm_silu_pad3d(
+            hidden_states,
+            out_dtype,
+            left,
+            right,
+            h_pad,
+            w_pad,
+            fp32_chain=fp32_chain,
+            scale_factor=sf_2d,
+            shift=sh_2d,
+        ):
+            return None
+
+        sig = (
+            hidden_states.dtype,
+            out_dtype,
+            c,
+            fp32_chain,
+            sf_2d is not None,
+            fuse_reflect,
+        )
+        if not _NORM_PAD3D_FUSION.can_attempt(sig):
+            return None
+
+        use_cache = (
+            causal and conv_cache is not None and cache_key is not None and left > 0
+        )
+        prev = conv_cache.get(cache_key) if use_cache else None
+        padded = torch.empty(
+            (b, c, t + left + right, h + 2 * h_pad, w + 2 * w_pad),
+            dtype=out_dtype,
+            device=hidden_states.device,
+            memory_format=torch.channels_last_3d,
+        )
+        try:
+            ltx2_vae_norm_silu_pad3d(
+                hidden_states,
+                padded,
+                norm.eps,
+                left,
+                right,
+                h_pad,
+                w_pad,
+                fp32_chain=fp32_chain,
+                write_left_pad=(prev is None),
+                scale_factor=sf_2d,
+                shift=sh_2d,
+            )
+        except Exception as exc:
+            _NORM_PAD3D_FUSION.on_exception(exc, logger=logger)
+            return None
+
+        if not _NORM_PAD3D_FUSION.is_verified(sig):
+            body = padded[:, :, left : left + t, h_pad : h_pad + h, w_pad : w_pad + w]
+            ref = norm(hidden_states)
+            if mod_scale_factor is not None:
+                ref = ref * mod_scale_factor + mod_shift
+            ref = F.silu(ref).to(out_dtype)
+            accepted = _NORM_PAD3D_FUSION.accept_or_fallback(
+                body, ref, sig=sig, logger=logger
+            )
+            if accepted is not body:
+                return None
+
+        if prev is not None and left > 0:
+            prev_t = prev.to(device=hidden_states.device, dtype=out_dtype)
+            if h_pad > 0 or w_pad > 0:
+                prev_cl = prev_t.contiguous(memory_format=torch.channels_last_3d)
+                dst_left = padded[:, :, :left]
+                if ltx2_vae_pad3d_ndhwc is not None and can_use_ltx2_vae_pad3d_ndhwc(
+                    prev_cl, 0, 0, h_pad, w_pad
+                ):
+                    if dst_left.is_contiguous(memory_format=torch.channels_last_3d):
+                        ltx2_vae_pad3d_ndhwc(prev_cl, dst_left, 0, h_pad, w_pad)
+                    else:
+                        tmp = torch.empty(
+                            (b, c, left, h + 2 * h_pad, w + 2 * w_pad),
+                            dtype=out_dtype,
+                            device=hidden_states.device,
+                            memory_format=torch.channels_last_3d,
+                        )
+                        ltx2_vae_pad3d_ndhwc(prev_cl, tmp, 0, h_pad, w_pad)
+                        dst_left.copy_(tmp)
+                else:
+                    dst_left.copy_(
+                        F.pad(
+                            prev_cl.permute(0, 2, 3, 4, 1),
+                            (0, 0, w_pad, w_pad, h_pad, h_pad),
+                            mode="reflect",
+                        ).permute(0, 4, 1, 2, 3)
+                    )
+            else:
+                padded[:, :, :left].copy_(prev_t)
+
+        if use_cache:
+            conv_cache[cache_key] = (
+                padded[:, :, -left:, h_pad : h_pad + h, w_pad : w_pad + w]
+                .detach()
+                .clone(memory_format=torch.channels_last_3d)
+            )
+        return padded, fuse_reflect
+
     def _conv_bias_residual(
         self,
         hidden_states: torch.Tensor,
         use_channels_last_pad: bool,
         residual: Optional[torch.Tensor],
+        already_spatially_padded: bool = False,
     ) -> torch.Tensor:
         """``conv(hidden_states) [+ residual]`` on the temporally padded input.
 
@@ -296,16 +486,30 @@ class LTX2VideoCausalConv3d(nn.Module):
             and hidden_states.is_cuda
             and conv.padding_mode == "reflect"
         )
-        if reflect:
+        if reflect and not already_spatially_padded:
             # reflection_pad3d converts NCDHW inputs to contiguous storage, even
             # when cuDNN will immediately convert them back to channels-last.
             # In NDHWC order, reflect H/W and leave C unpadded to keep that layout.
             _, height_pad, width_pad = conv.padding
-            hidden_states = F.pad(
-                hidden_states.permute(0, 2, 3, 4, 1),
-                (0, 0, width_pad, width_pad, height_pad, height_pad),
-                mode="reflect",
-            ).permute(0, 4, 1, 2, 3)
+            if ltx2_vae_pad3d_ndhwc is not None and can_use_ltx2_vae_pad3d_ndhwc(
+                hidden_states, 0, 0, height_pad, width_pad
+            ):
+                b, c, t, h, w = hidden_states.shape
+                spatially_padded = torch.empty(
+                    (b, c, t, h + 2 * height_pad, w + 2 * width_pad),
+                    dtype=hidden_states.dtype,
+                    device=hidden_states.device,
+                    memory_format=torch.channels_last_3d,
+                )
+                hidden_states = ltx2_vae_pad3d_ndhwc(
+                    hidden_states, spatially_padded, 0, height_pad, width_pad
+                )
+            else:
+                hidden_states = F.pad(
+                    hidden_states.permute(0, 2, 3, 4, 1),
+                    (0, 0, width_pad, width_pad, height_pad, height_pad),
+                    mode="reflect",
+                ).permute(0, 4, 1, 2, 3)
 
         def run(bias: Optional[torch.Tensor]) -> torch.Tensor:
             if reflect:
@@ -352,9 +556,11 @@ class LTX2VideoCausalConv3d(nn.Module):
         cache_key: Optional[str] = None,
         *,
         norm: Optional[nn.Module] = None,
+        mod_scale_factor: Optional[torch.Tensor] = None,
+        mod_shift: Optional[torch.Tensor] = None,
         residual: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """``norm``: the conv input is ``silu(norm(hidden_states))``.
+        """``norm``: the conv input is ``silu(norm(hidden_states) [* mod_scale_factor + mod_shift])``.
         ``residual``: added to the conv output."""
         time_kernel_size = self.kernel_size[0]
         use_channels_last_pad = (
@@ -363,15 +569,37 @@ class LTX2VideoCausalConv3d(nn.Module):
 
         if norm is not None:
             if use_channels_last_pad and type(self.conv) is nn.Conv3d:
-                padded = self._norm_silu_temporal_pad(
-                    hidden_states, norm, causal, conv_cache, cache_key
+                fused = self._norm_silu_pad3d(
+                    hidden_states,
+                    norm,
+                    causal,
+                    conv_cache,
+                    cache_key,
+                    mod_scale_factor=mod_scale_factor,
+                    mod_shift=mod_shift,
                 )
-                if padded is not None:
+                if fused is not None:
+                    padded, spatially_padded = fused
                     return self._conv_bias_residual(
-                        padded, use_channels_last_pad, residual
+                        padded,
+                        use_channels_last_pad,
+                        residual,
+                        already_spatially_padded=spatially_padded,
                     )
-            hidden_states = F.silu(norm(hidden_states))
+                if mod_scale_factor is None and mod_shift is None:
+                    padded = self._norm_silu_temporal_pad(
+                        hidden_states, norm, causal, conv_cache, cache_key
+                    )
+                    if padded is not None:
+                        return self._conv_bias_residual(
+                            padded, use_channels_last_pad, residual
+                        )
+            hidden_states = norm(hidden_states)
+            if mod_scale_factor is not None:
+                hidden_states = hidden_states * mod_scale_factor + mod_shift
+            hidden_states = F.silu(hidden_states)
 
+        already_spatially_padded = False
         if causal:
             left, right = time_kernel_size - 1, 0
             if conv_cache is not None and cache_key is not None and left:
@@ -410,7 +638,32 @@ class LTX2VideoCausalConv3d(nn.Module):
                     hidden_states[:, :, -left:, :, :].detach().clone()
                 )
             else:
-                if use_channels_last_pad:
+                if (
+                    use_channels_last_pad
+                    and type(self.conv) is nn.Conv3d
+                    and self.conv.padding_mode == "reflect"
+                    and ltx2_vae_pad3d_ndhwc is not None
+                    and can_use_ltx2_vae_pad3d_ndhwc(
+                        hidden_states,
+                        left,
+                        right,
+                        self.conv.padding[1],
+                        self.conv.padding[2],
+                    )
+                ):
+                    _, h_pad, w_pad = self.conv.padding
+                    b, c, t, h, w = hidden_states.shape
+                    padded = torch.empty(
+                        (b, c, t + left + right, h + 2 * h_pad, w + 2 * w_pad),
+                        dtype=hidden_states.dtype,
+                        device=hidden_states.device,
+                        memory_format=torch.channels_last_3d,
+                    )
+                    hidden_states = ltx2_vae_pad3d_ndhwc(
+                        hidden_states, padded, left, h_pad, w_pad
+                    )
+                    already_spatially_padded = True
+                elif use_channels_last_pad:
                     hidden_states = self._causal_temporal_pad_channels_last(
                         hidden_states, left, right
                     )
@@ -420,7 +673,32 @@ class LTX2VideoCausalConv3d(nn.Module):
         else:
             left = right = (time_kernel_size - 1) // 2
 
-            if use_channels_last_pad:
+            if (
+                use_channels_last_pad
+                and type(self.conv) is nn.Conv3d
+                and self.conv.padding_mode == "reflect"
+                and ltx2_vae_pad3d_ndhwc is not None
+                and can_use_ltx2_vae_pad3d_ndhwc(
+                    hidden_states,
+                    left,
+                    right,
+                    self.conv.padding[1],
+                    self.conv.padding[2],
+                )
+            ):
+                _, h_pad, w_pad = self.conv.padding
+                b, c, t, h, w = hidden_states.shape
+                padded = torch.empty(
+                    (b, c, t + left + right, h + 2 * h_pad, w + 2 * w_pad),
+                    dtype=hidden_states.dtype,
+                    device=hidden_states.device,
+                    memory_format=torch.channels_last_3d,
+                )
+                hidden_states = ltx2_vae_pad3d_ndhwc(
+                    hidden_states, padded, left, h_pad, w_pad
+                )
+                already_spatially_padded = True
+            elif use_channels_last_pad:
                 hidden_states = self._causal_temporal_pad_channels_last(
                     hidden_states, left, right
                 )
@@ -433,7 +711,12 @@ class LTX2VideoCausalConv3d(nn.Module):
                     )
                 hidden_states = torch.concatenate(parts, dim=2)
 
-        return self._conv_bias_residual(hidden_states, use_channels_last_pad, residual)
+        return self._conv_bias_residual(
+            hidden_states,
+            use_channels_last_pad,
+            residual,
+            already_spatially_padded=already_spatially_padded,
+        )
 
 
 def _make_spatial_parallel_conv3d(conv: nn.Conv3d) -> SpatialParallelConv3d:
@@ -553,25 +836,29 @@ class LTX2VideoResnetBlock3d(nn.Module):
         cache_key: Optional[str] = None,
     ) -> torch.Tensor:
         hidden_states = inputs
-        # Without timestep conditioning each conv reads ``silu(norm(x))``
-        # directly, so the conv can take the pair as a fused prologue.
+        # Each conv reads ``silu(norm(x) [* (1 + scale) + shift])`` directly,
+        # so the conv can take the norm (+ optional modulation) + SiLU + pad3d
+        # chain as a single fused prologue.
         norm_in_conv = (
-            self.scale_shift_table is None
-            and type(self.nonlinearity) is nn.SiLU
+            type(self.nonlinearity) is nn.SiLU
+            and not _module_has_hooks(self.nonlinearity)
             and (self.dropout.p == 0.0 or not self.training)
+            and not _module_has_hooks(self.dropout)
         )
+        shift_1 = scale_1_factor = shift_2 = scale_2_factor = None
+        if self.scale_shift_table is not None:
+            temb = (
+                temb.unflatten(1, (4, -1))
+                + self.scale_shift_table[None, ..., None, None, None]
+            )
+            shift_1, scale_1, shift_2, scale_2 = temb.unbind(dim=1)
+            scale_1_factor = 1 + scale_1
+            scale_2_factor = 1 + scale_2
 
         if not norm_in_conv:
             hidden_states = self.norm1(hidden_states)
-
-            if self.scale_shift_table is not None:
-                temb = (
-                    temb.unflatten(1, (4, -1))
-                    + self.scale_shift_table[None, ..., None, None, None]
-                )
-                shift_1, scale_1, shift_2, scale_2 = temb.unbind(dim=1)
-                hidden_states = hidden_states * (1 + scale_1) + shift_1
-
+            if scale_1_factor is not None:
+                hidden_states = hidden_states * scale_1_factor + shift_1
             hidden_states = self.nonlinearity(hidden_states)
         hidden_states = self.conv1(
             hidden_states,
@@ -579,6 +866,8 @@ class LTX2VideoResnetBlock3d(nn.Module):
             conv_cache=conv_cache,
             cache_key=None if cache_key is None else f"{cache_key}.conv1",
             norm=self.norm1 if norm_in_conv else None,
+            mod_scale_factor=scale_1_factor if norm_in_conv else None,
+            mod_shift=shift_1 if norm_in_conv else None,
         )
 
         if self.per_channel_scale1 is not None:
@@ -596,10 +885,8 @@ class LTX2VideoResnetBlock3d(nn.Module):
 
         if not norm_in_conv:
             hidden_states = self.norm2(hidden_states)
-
-            if self.scale_shift_table is not None:
-                hidden_states = hidden_states * (1 + scale_2) + shift_2
-
+            if scale_2_factor is not None:
+                hidden_states = hidden_states * scale_2_factor + shift_2
             hidden_states = self.nonlinearity(hidden_states)
             hidden_states = self.dropout(hidden_states)
 
@@ -617,6 +904,8 @@ class LTX2VideoResnetBlock3d(nn.Module):
             conv_cache=conv_cache,
             cache_key=None if cache_key is None else f"{cache_key}.conv2",
             norm=self.norm2 if norm_in_conv else None,
+            mod_scale_factor=scale_2_factor if norm_in_conv else None,
+            mod_shift=shift_2 if norm_in_conv else None,
             residual=inputs if self.per_channel_scale2 is None else None,
         )
 
@@ -1371,9 +1660,17 @@ class LTX2VideoEncoder3d(nn.Module):
 
         hidden_states = self.mid_block(hidden_states, causal=causal)
 
-        hidden_states = self.norm_out(hidden_states)
-        hidden_states = self.conv_act(hidden_states)
-        hidden_states = self.conv_out(hidden_states, causal=causal)
+        norm_in_conv = type(self.conv_act) is nn.SiLU and not _module_has_hooks(
+            self.conv_act
+        )
+        if not norm_in_conv:
+            hidden_states = self.norm_out(hidden_states)
+            hidden_states = self.conv_act(hidden_states)
+        hidden_states = self.conv_out(
+            hidden_states,
+            causal=causal,
+            norm=self.norm_out if norm_in_conv else None,
+        )
 
         last_channel = hidden_states[:, -1:]
         last_channel = last_channel.repeat(1, hidden_states.size(1) - 2, 1, 1, 1)
@@ -1552,24 +1849,32 @@ class LTX2VideoDecoder3d(nn.Module):
                 cache_key=_ck(f"up_blocks.{i}"),
             )
 
-        norm_in_conv = self.time_embedder is None and type(self.conv_act) is nn.SiLU
-        if not norm_in_conv:
-            hidden_states = self.norm_out(hidden_states)
-
+        norm_in_conv = type(self.conv_act) is nn.SiLU and not _module_has_hooks(
+            self.conv_act
+        )
+        shift = scale_factor = None
         if self.time_embedder is not None:
+            temb_dtype = (
+                torch.float32
+                if torch.is_autocast_enabled(hidden_states.device.type)
+                else hidden_states.dtype
+            )
             temb = self.time_embedder(
                 timestep=temb.flatten(),
                 resolution=None,
                 aspect_ratio=None,
                 batch_size=hidden_states.size(0),
-                hidden_dtype=hidden_states.dtype,
+                hidden_dtype=temb_dtype,
             )
             temb = temb.view(hidden_states.size(0), -1, 1, 1, 1).unflatten(1, (2, -1))
             temb = temb + self.scale_shift_table[None, ..., None, None, None]
             shift, scale = temb.unbind(dim=1)
-            hidden_states = hidden_states * (1 + scale) + shift
+            scale_factor = 1 + scale
 
         if not norm_in_conv:
+            hidden_states = self.norm_out(hidden_states)
+            if scale_factor is not None:
+                hidden_states = hidden_states * scale_factor + shift
             hidden_states = self.conv_act(hidden_states)
         hidden_states = self.conv_out(
             hidden_states,
@@ -1577,6 +1882,8 @@ class LTX2VideoDecoder3d(nn.Module):
             conv_cache=conv_cache,
             cache_key=_ck("conv_out"),
             norm=self.norm_out if norm_in_conv else None,
+            mod_scale_factor=scale_factor if norm_in_conv else None,
+            mod_shift=shift if norm_in_conv else None,
         )
 
         p = self.patch_size
@@ -1749,31 +2056,39 @@ class LTX23VideoDecoder3d(nn.Module):
             else:
                 hidden_states = up_block(hidden_states, causal=causal)
 
-        norm_in_conv = (self.time_embedder is None or temb is None) and type(
+        norm_in_conv = type(self.conv_act) is nn.SiLU and not _module_has_hooks(
             self.conv_act
-        ) is nn.SiLU
-        if not norm_in_conv:
-            hidden_states = self.norm_out(hidden_states)
-
+        )
+        shift = scale_factor = None
         if self.time_embedder is not None and temb is not None:
+            temb_dtype = (
+                torch.float32
+                if torch.is_autocast_enabled(hidden_states.device.type)
+                else hidden_states.dtype
+            )
             temb = self.time_embedder(
                 timestep=temb.flatten(),
                 resolution=None,
                 aspect_ratio=None,
                 batch_size=hidden_states.size(0),
-                hidden_dtype=hidden_states.dtype,
+                hidden_dtype=temb_dtype,
             )
             temb = temb.view(hidden_states.size(0), -1, 1, 1, 1).unflatten(1, (2, -1))
             temb = temb + self.scale_shift_table[None, ..., None, None, None]
             shift, scale = temb.unbind(dim=1)
-            hidden_states = hidden_states * (1 + scale) + shift
+            scale_factor = 1 + scale
 
         if not norm_in_conv:
+            hidden_states = self.norm_out(hidden_states)
+            if scale_factor is not None:
+                hidden_states = hidden_states * scale_factor + shift
             hidden_states = self.conv_act(hidden_states)
         hidden_states = self.conv_out(
             hidden_states,
             causal=causal,
             norm=self.norm_out if norm_in_conv else None,
+            mod_scale_factor=scale_factor if norm_in_conv else None,
+            mod_shift=shift if norm_in_conv else None,
         )
 
         p = self.patch_size
