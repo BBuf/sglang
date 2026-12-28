@@ -3,7 +3,7 @@ the ranks agree before any of them gathers experts or builds a workspace -- no G
 
 from sglang.test.ci.ci_register import register_cpu_ci
 
-register_cpu_ci(est_time=60, suite="base-a-test-cpu")
+register_cpu_ci(est_time=186, suite="base-a-test-cpu")
 
 import importlib.util
 import multiprocessing as mp
